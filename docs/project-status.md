@@ -72,7 +72,7 @@
 - [x] **2.1.1a:** Author shared statutory A4 print CSS layout (`_base_statutory.html`) and `covering_letter.html` Jinja2 template (Slot 1.0 - Import & Domestic routes).
 - [x] **2.1.1b:** Author `essential_principles.html` Jinja2 template (Slot 10.8 MD-14 / Slot 8.8 MD-7 - 15 Clauses of Fourth Schedule Appendix II).
 - [x] **2.1.1c:** Author `declaration_of_conformity.html` Jinja2 template (Slot 8.3 MD-14 - Manufacturer Sole Responsibility DoC).
-- [ ] **2.1.1d:** Author `non_commercial_undertaking.html` and `fifth_schedule_undertaking.html` Jinja2 templates (Slot 10.13 / Slot 7.1).
+- [x] **2.1.1d:** Author `non_commercial_undertaking.html` and `fifth_schedule_undertaking.html` Jinja2 templates (Slot 10.13 / Slot 7.1).
 - [ ] **2.1.1e:** Author `tr6_fee_challan_summary.html` Jinja2 template (Slot 2.0 - Second Schedule BharatKosh Fee Summary).
 - [ ] **2.1.2:** Author docxtpl Microsoft Word (`.docx`) template for legal stamp-paper pro-forma:
   - `power_of_attorney_proforma.docx` (Slot 4.0)

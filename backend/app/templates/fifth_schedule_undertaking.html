@@ -1,0 +1,307 @@
+{% extends "_base_statutory.html" %}
+
+{% block document_title %}Fifth Schedule QMS Undertaking - {{ context.device.brand_name | default("Medical Device") }}{% endblock %}
+
+{% block extra_styles %}
+  .undertaking-box {
+    background-color: #f8fafc;
+    border: 1px solid #94a3b8;
+    border-left: 3.5pt solid #1e3a8a;
+    padding: 9pt 11pt;
+    margin: 10pt 0 14pt 0;
+    font-size: 9.5pt;
+    line-height: 1.45;
+  }
+
+  .meta-banner {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12pt;
+  }
+
+  .meta-banner td {
+    border: 1px solid #cbd5e0;
+    background-color: #f8fafc;
+    padding: 5pt 8pt;
+    font-size: 8.5pt;
+  }
+
+  .clause-num {
+    font-weight: 700;
+    color: #1e3a8a;
+    width: 26pt;
+    vertical-align: top;
+  }
+
+  .clause-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12pt;
+  }
+
+  .clause-table td {
+    border: none;
+    padding: 4.5pt 0;
+    vertical-align: top;
+    font-size: 9.5pt;
+    line-height: 1.45;
+  }
+{% endblock %}
+
+{% block content %}
+{% set app_code = context.submission.application_code | default("MD-7") %}
+{% set is_cla = context.device.risk_class in ["CLASS_C", "CLASS_D"] or app_code in ["MD-7", "MD-8", "MD-9", "MD-10"] %}
+{% set applicant_name = context.applicant.legal_name | default("Domestic Manufacturing Organization") %}
+{% set mfg_site = context.manufacturer.site_address | default(context.applicant.registered_address, true) | default("Manufacturing Facility Address") %}
+
+<!-- Document Heading -->
+<h1 class="doc-heading">Statutory Undertaking: Quality Management System Compliance</h1>
+<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+  Prescribed under Rule 20(3) &amp; the Fifth Schedule of the Medical Devices Rules, 2017
+</p>
+
+<!-- Document Control Meta Strip -->
+<table class="meta-banner">
+  <tr>
+    <td style="width: 34%;"><strong>Undertaking Ref No.:</strong> <span class="mono">{{ form_data.undertaking_number | default(context.submission.tracking_code, true) | default("QMS-UT-DRAFT", true) }}</span></td>
+    <td style="width: 33%;"><strong>Application Form:</strong> CDSCO Form {{ app_code }}</td>
+    <td style="width: 33%;"><strong>Date of Undertaking:</strong> {{ form_data.issue_date | default(context.submission.submission_date, true) | default("Current Date", true) }}</td>
+  </tr>
+</table>
+
+<!-- Official Addressee Block -->
+<div class="addressee-block">
+  To,<br />
+  {% if is_cla %}
+    <strong>The Central Licensing Authority (CLA)</strong><br />
+    Drugs Controller General of India (DCGI)<br />
+    Central Drugs Standard Control Organization (CDSCO)<br />
+    Directorate General of Health Services, Ministry of Health and Family Welfare<br />
+    FDA Bhawan, Kotla Road, New Delhi &ndash; 110002, India
+  {% else %}
+    <strong>The State Licensing Authority (SLA)</strong><br />
+    Food and Drugs Administration / Directorate of Health Services<br />
+    Government of {{ context.applicant.state | default("State Regulatory Jurisdiction") }}, India
+  {% endif %}
+</div>
+
+<!-- Subject Heading -->
+<div class="subject-box">
+  Subject: Statutory legal undertaking affirming full operational compliance with the Fifth Schedule (Quality Management System) of the Medical Devices Rules, 2017 for manufacturing site: {{ context.manufacturer.site_name | default(applicant_name) }}.
+</div>
+
+<!-- Solemn Undertaking Opening -->
+<div class="undertaking-box">
+  <strong>Solemn Statutory Affirmation:</strong><br />
+  We, <strong>{{ applicant_name }}</strong>, having our registered office at {{ context.applicant.registered_address | default("Registered Address on File") }}
+  and operating manufacturing premises at <strong>{{ mfg_site }}</strong>,
+  do hereby solemnly state and affirm that our manufacturing establishment and quality system comply in letter and spirit
+  with all statutory provisions and standards mandated under the <strong>Fifth Schedule of the Medical Devices Rules, 2017</strong>
+  and <strong>ISO 13485:2016</strong> (Medical devices &ndash; Quality management systems).
+</div>
+
+<!-- Section 1: Scope of Manufacturing & Device Family -->
+<h2 class="section-heading">1. Manufacturing Scope &amp; Medical Device Identification</h2>
+<table class="kv-table">
+  <tr>
+    <th>Applicant / Legal Entity</th>
+    <td><strong>{{ applicant_name }}</strong></td>
+  </tr>
+  <tr>
+    <th>Licensed Manufacturing Site Address</th>
+    <td>
+      <strong>{{ context.manufacturer.site_name | default("Manufacturing Facility") }}</strong><br />
+      {{ mfg_site }}
+      {% if context.manufacturer.site_registration_number %}
+        <br /><span style="font-size: 8.5pt; color: #475569;">Facility Registration / Site ID: {{ context.manufacturer.site_registration_number }}</span>
+      {% endif %}
+    </td>
+  </tr>
+  <tr>
+    <th>Proprietary / Brand Name</th>
+    <td><strong>{{ context.device.brand_name | default("Medical Device Family") }}</strong></td>
+  </tr>
+  <tr>
+    <th>Generic Name of Device</th>
+    <td>{{ context.device.generic_name | default("Medical Device") }}</td>
+  </tr>
+  <tr>
+    <th>Statutory Risk Classification</th>
+    <td>
+      {{ context.device.risk_class | default("CLASS_C") | replace("_", " ") }}
+      (as per First Schedule of Medical Devices Rules, 2017)
+    </td>
+  </tr>
+  <tr>
+    <th>Intended Purpose / Indications</th>
+    <td>{{ context.device.intended_use | default("Intended therapeutic, diagnostic, or surgical purpose as described in technical documentation.") }}</td>
+  </tr>
+  <tr>
+    <th>Model Variants Encompassed</th>
+    <td>
+      {% if context.device.model_variants and context.device.model_variants is iterable and context.device.model_variants is not string %}
+        <ul style="margin: 0; padding-left: 14pt;">
+          {% for variant in context.device.model_variants %}
+            <li><strong>{{ variant }}</strong></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <span>{{ context.device.model_variants | default("Standard product configurations as specified in Device Master File") }}</span>
+      {% endif %}
+    </td>
+  </tr>
+</table>
+
+<!-- Section 2: Statutory Fifth Schedule Compliance Affirmations -->
+<h2 class="section-heading">2. Specific Undertakings Under the Fifth Schedule</h2>
+<p style="font-size: 9pt; color: #475569; margin-bottom: 8pt;">
+  In accordance with Rule 20(3) and the Fifth Schedule, the undersigned management solemnly undertakes as follows:
+</p>
+
+<table class="clause-table">
+  <tr>
+    <td class="clause-num">1.</td>
+    <td>
+      <strong>Quality Management System Documentation (Clause 2 &amp; 3):</strong>
+      A comprehensive Quality Manual (Ref: <span class="mono">{{ form_data.quality_manual_ref | default("QM-MDR-2017/01", true) }}</span>)
+      has been established and implemented. Document control and record retention procedures ensure that all specifications, procedures,
+      and records are maintained for the required statutory retention period of not less than five years or the lifetime of the device.
+    </td>
+  </tr>
+  <tr>
+    <td class="clause-num">2.</td>
+    <td>
+      <strong>Management Responsibility &amp; Quality Policy (Clause 4):</strong>
+      Top management has defined and communicated a formal Quality Policy and measurable quality objectives.
+      A qualified Management Representative has been designated with defined authority to ensure QMS maintenance and regulatory reporting.
+    </td>
+  </tr>
+  <tr>
+    <td class="clause-num">3.</td>
+    <td>
+      <strong>Competent Technical Personnel (Clause 5 &amp; Rule 26):</strong>
+      All manufacturing and quality control operations are conducted under the active direction and personal supervision of competent
+      technical staff possessing the statutory educational qualifications and experience prescribed under Rule 26 of MDR 2017.
+    </td>
+  </tr>
+  <tr>
+    <td class="clause-num">4.</td>
+    <td>
+      <strong>Cleanroom &amp; Environmental Controls (Annexure A of Fifth Schedule):</strong>
+      All critical assembly, processing, and primary packaging environments comply strictly with the environmental cleanliness standards
+      prescribed in <strong>Annexure A of the Fifth Schedule</strong>. Classified cleanrooms ({{ form_data.cleanroom_classes | default("ISO Class 7 and ISO Class 8 / Class 10,000 and 100,000", true) }})
+      are routinely monitored for differential air pressures, temperature, humidity, HEPA air filtration efficiency, and viable/non-viable particulate counts.
+    </td>
+  </tr>
+  <tr>
+    <td class="clause-num">5.</td>
+    <td>
+      <strong>Design &amp; Development Controls and Risk Management (Clause 6.3):</strong>
+      Design and development activities follow systematic design controls, design verification, and clinical validation.
+      Comprehensive product risk management is maintained throughout the total product lifecycle in full conformity with <strong>ISO 14971</strong>.
+    </td>
+  </tr>
+  <tr>
+    <td class="clause-num">6.</td>
+    <td>
+      <strong>Purchasing &amp; Raw Material Traceability (Clause 6.4):</strong>
+      Raw materials, sub-assemblies, and components are purchased exclusively from qualified and periodically audited suppliers.
+      Rigorous incoming inspection, positive identification, and complete lot traceability are enforced before release into production.
+    </td>
+  </tr>
+  <tr>
+    <td class="clause-num">7.</td>
+    <td>
+      <strong>Production Control, Cleanliness &amp; Sterilization (Clause 6.5):</strong>
+      Validated manufacturing processes ensure product reproducibility. Where sterility is claimed, sterilization processes
+      (Ethylene Oxide / Gamma / Steam) are validated and routinely monitored per applicable ISO standards (ISO 11135 / ISO 11137 / ISO 17665).
+    </td>
+  </tr>
+  <tr>
+    <td class="clause-num">8.</td>
+    <td>
+      <strong>Calibration &amp; Measuring Equipment (Clause 6.6):</strong>
+      All inspection, measuring, and test equipment (IMTE) utilized in manufacturing and quality control are calibrated at scheduled intervals
+      against traceable national or international physical standards (NABL / NPL / NIST).
+    </td>
+  </tr>
+  <tr>
+    <td class="clause-num">9.</td>
+    <td>
+      <strong>Control of Non-Conforming Products &amp; CAPA (Clause 7):</strong>
+      Procedures are enforced to prevent inadvertent use or distribution of non-conforming product.
+      A robust Corrective and Preventive Action (CAPA) system investigates root causes and verifies corrective effectiveness.
+    </td>
+  </tr>
+  <tr>
+    <td class="clause-num">10.</td>
+    <td>
+      <strong>Batch Manufacturing Records &amp; Device History (Clause 3.2):</strong>
+      Every commercial lot is produced against an authorized Device Master Record (DMR) and accompanied by a comprehensive
+      Device History Record (DHR / Batch Manufacturing Record) signed off by authorized Quality Assurance personnel prior to release.
+    </td>
+  </tr>
+</table>
+
+<!-- Section 3: QMS Certifications & Regulatory Controls -->
+<h2 class="section-heading">3. QMS Certification &amp; Audit Reference</h2>
+<table class="data-table">
+  <thead>
+    <tr>
+      <th style="width: 30%;">Parameter / Standard</th>
+      <th style="width: 35%;">Certificate / Audit Reference</th>
+      <th style="width: 35%;">Certifying Body / Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>ISO 13485:2016</strong><br />(Medical Device QMS)</td>
+      <td>{{ form_data.iso_certificate_number | default("Certificate No. On File / Stage II Audit Scheduled") }}</td>
+      <td>{{ form_data.iso_certifying_body | default("Accredited Certification Body / CDSCO Notified Body") }}</td>
+    </tr>
+    <tr>
+      <td><strong>CDSCO Notified Body Audit</strong><br />(Rule 13 Inspection)</td>
+      <td>{{ form_data.notified_body_audit_ref | default("Audit Application Filed / Verification Scheduled per MDR 2017") }}</td>
+      <td>{{ form_data.notified_body_name | default("Registered CDSCO Notified Body") }}</td>
+    </tr>
+    <tr>
+      <td><strong>Quality Manual Control</strong></td>
+      <td>Ref: {{ form_data.quality_manual_ref | default("QM-MDR-2017/01") }}</td>
+      <td>Effective Date: {{ form_data.quality_manual_date | default("Current Approved Revision") }}</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- Section 4: Mandatory Legal Undertakings & Penal Disclosures -->
+<h2 class="section-heading">4. Statutory Undertakings &amp; Commitments</h2>
+<ol class="statutory-list">
+  <li>We undertake to permit Central and State Medical Device Officers to enter and inspect the licensed manufacturing premises, testing laboratories, and warehouses at any reasonable time without prior notice.</li>
+  <li>We undertake to report any Serious Adverse Event (SAE), product malfunction, or field safety corrective action (FSCA / Recall) to the Central Licensing Authority within the statutory reporting timelines specified in the Medical Devices Rules, 2017.</li>
+  <li>We undertake to obtain prior approval from the Licensing Authority before making any major change in the manufacturing process, site premises, testing facility, or licensed product specifications.</li>
+  <li>We affirm under penalty of law that all statements, data, and declarations submitted in this application and accompanying Device Master File (DMF) and Plant Master File (PMF) are authentic, true, and correct.</li>
+</ol>
+
+<!-- Signatory Block -->
+<div class="signature-block">
+  <table class="signature-table">
+    <tr>
+      <td style="width: 50%;">
+        <strong>Place:</strong> {{ form_data.place | default(context.applicant.state, true) | default("Manufacturing Facility Site") }}<br />
+        <strong>Date:</strong> {{ form_data.issue_date | default(context.submission.submission_date, true) | default("Current Date", true) }}
+        <br /><br />
+        <div class="seal-box">
+          Official Company Seal / Stamp
+        </div>
+      </td>
+      <td style="width: 50%;" class="text-right">
+        <div class="signatory-line" style="margin-left: auto;">
+          <strong>{{ form_data.qa_head_name | default(context.applicant.signatory_name, true) | default("Head of Quality Assurance") }}</strong><br />
+          <span>{{ form_data.qa_head_designation | default("Head - QA &amp; Regulatory Affairs") }}</span><br />
+          <span style="font-size: 8.5pt; color: #475569;">Technical Management Responsible for QMS</span><br />
+          <span style="font-size: 8.5pt; color: #475569;">For and on behalf of {{ applicant_name }}</span>
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
+{% endblock %}

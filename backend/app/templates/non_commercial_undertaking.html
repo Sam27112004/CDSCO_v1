@@ -1,0 +1,354 @@
+{% extends "_base_statutory.html" %}
+
+{% block document_title %}Statutory Undertaking - {{ context.device.brand_name | default("Medical Device") }}{% endblock %}
+
+{% block extra_styles %}
+  .undertaking-box {
+    background-color: #f8fafc;
+    border: 1px solid #94a3b8;
+    border-left: 3.5pt solid #1e3a8a;
+    padding: 9pt 11pt;
+    margin: 10pt 0 14pt 0;
+    font-size: 9.5pt;
+    line-height: 1.45;
+  }
+
+  .meta-banner {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12pt;
+  }
+
+  .meta-banner td {
+    border: 1px solid #cbd5e0;
+    background-color: #f8fafc;
+    padding: 5pt 8pt;
+    font-size: 8.5pt;
+  }
+
+  .clause-num {
+    font-weight: 700;
+    color: #1e3a8a;
+    width: 28pt;
+  }
+
+  .clause-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12pt;
+  }
+
+  .clause-table td {
+    border: none;
+    padding: 4.5pt 0;
+    vertical-align: top;
+    font-size: 9.5pt;
+    line-height: 1.45;
+  }
+{% endblock %}
+
+{% block letterhead %}
+{# Technical undertakings originate from the Legal Manufacturer, or fall back to Applicant #}
+<div class="letterhead">
+  <div class="letterhead-company">
+    {{ context.manufacturer.legal_name | default(context.applicant.legal_name, true) | default("Legal Manufacturer Organization") }}
+  </div>
+  <p class="letterhead-meta">
+    <strong>Facility / Legal Address:</strong> {{ context.manufacturer.site_address | default(context.applicant.registered_address, true) | default("Address on File") }}
+    {% if context.manufacturer.country %} ({{ context.manufacturer.country }}){% endif %}
+    {% if context.applicant.legal_name and context.applicant.legal_name != context.manufacturer.legal_name %}
+      <br /><strong>Authorized Indian Agent:</strong> {{ context.applicant.legal_name }} &ndash; {{ context.applicant.registered_address }}
+    {% endif %}
+  </p>
+</div>
+{% endblock %}
+
+{% block content %}
+{% set app_code = context.submission.application_code | default("MD-14") %}
+{% set mfg_name = context.manufacturer.legal_name | default(context.applicant.legal_name, true) | default("Legal Manufacturer") %}
+{% set agent_name = context.applicant.legal_name | default("Authorized Indian Agent") %}
+{% set has_animal = context.device.has_animal_origin | default(false) %}
+
+{# Intelligent Undertaking Mode Determination:
+   1. test_license: for MD-12/MD-16 or explicit form_data.undertaking_type == 'test_license'
+   2. animal_tissue: if has_animal == true or explicit form_data.undertaking_type == 'animal_tissue_bse_tse'
+   3. synthetic_non_animal: default for synthetic devices without animal tissue
+#}
+{% if form_data.undertaking_type == "test_license" or app_code in ["MD-12", "MD-16"] %}
+  {% set mode = "test_license" %}
+{% elif form_data.undertaking_type == "animal_tissue_bse_tse" or has_animal %}
+  {% set mode = "animal_tissue" %}
+{% else %}
+  {% set mode = "synthetic_non_animal" %}
+{% endif %}
+
+<!-- Document Title & Statutory Reference -->
+{% if mode == "test_license" %}
+  <h1 class="doc-heading">Statutory Undertaking: Non-Commercial Test &amp; Evaluation</h1>
+  <p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+    Prescribed under Rule 31 (Form MD-12/13) &amp; Rule 40 (Form MD-16/17) of Medical Devices Rules, 2017
+  </p>
+{% elif mode == "animal_tissue" %}
+  <h1 class="doc-heading">Statutory Undertaking: Biological Safety &amp; TSE/BSE Controls</h1>
+  <p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+    Prescribed under Fourth Schedule Part III (Clause 6.4 / Clause 13) of Medical Devices Rules, 2017 &amp; ISO 22442 Series
+  </p>
+{% else %}
+  <h1 class="doc-heading">Statutory Undertaking: Non-Animal Origin &amp; TSE/BSE Freedom</h1>
+  <p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+    Prescribed under Fourth Schedule Part III (Clause 6.4 / Clause 13) of Medical Devices Rules, 2017
+  </p>
+{% endif %}
+
+<!-- Document Control Meta Strip -->
+<table class="meta-banner">
+  <tr>
+    <td style="width: 34%;"><strong>Reference No.:</strong> <span class="mono">{{ form_data.undertaking_number | default(context.submission.tracking_code, true) | default("UT-DRAFT", true) }}</span></td>
+    <td style="width: 33%;"><strong>Application Route:</strong> CDSCO Form {{ app_code }}</td>
+    <td style="width: 33%;"><strong>Date of Issue:</strong> {{ form_data.issue_date | default(context.submission.submission_date, true) | default("Current Date", true) }}</td>
+  </tr>
+</table>
+
+<!-- Preamble / Solemn Declaration -->
+<div class="undertaking-box">
+  <strong>Solemn Statutory Declaration:</strong><br />
+  We, <strong>{{ mfg_name }}</strong>, located at {{ context.manufacturer.site_address | default(context.applicant.registered_address, true) | default("Address on File") }}{% if context.manufacturer.country %}, {{ context.manufacturer.country }}{% endif %},
+  {% if app_code in ["MD-14", "MD-16"] %}
+    represented in India by our Authorized Indian Agent <strong>{{ agent_name }}</strong>,
+  {% endif %}
+  do hereby solemnly state, affirm, and undertake as under:
+</div>
+
+<!-- Medical Device Family Details -->
+<h2 class="section-heading">1. Medical Device Family Identification</h2>
+<table class="kv-table">
+  <tr>
+    <th>Proprietary / Brand Name</th>
+    <td><strong>{{ context.device.brand_name | default("Medical Device Family") }}</strong></td>
+  </tr>
+  <tr>
+    <th>Generic Name</th>
+    <td>{{ context.device.generic_name | default("Generic Device Specification") }}</td>
+  </tr>
+  <tr>
+    <th>Statutory Risk Classification</th>
+    <td>
+      {{ context.device.risk_class | default("CLASS_B") | replace("_", " ") }}
+      (as per First Schedule of Medical Devices Rules, 2017)
+    </td>
+  </tr>
+  <tr>
+    <th>Intended Clinical Purpose</th>
+    <td>{{ context.device.intended_use | default("Intended clinical diagnostic or therapeutic purpose as specified in technical documentation.") }}</td>
+  </tr>
+  <tr>
+    <th>Model Variants Covered</th>
+    <td>
+      {% if context.device.model_variants and context.device.model_variants is iterable and context.device.model_variants is not string %}
+        <ul style="margin: 0; padding-left: 14pt;">
+          {% for variant in context.device.model_variants %}
+            <li><strong>{{ variant }}</strong></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <span>{{ context.device.model_variants | default("Standard Catalog Configurations as per Device Master File") }}</span>
+      {% endif %}
+    </td>
+  </tr>
+</table>
+
+<!-- Mode-Specific Undertaking Clauses -->
+{% if mode == "test_license" %}
+  <h2 class="section-heading">2. Specific Undertaking for Non-Commercial Test &amp; Evaluation</h2>
+  <table class="clause-table">
+    <tr>
+      <td class="clause-num">(a)</td>
+      <td>
+        <strong>Exclusivity of Purpose:</strong> The medical devices imported or manufactured under this application are
+        solely and exclusively intended for <strong>test, evaluation, demonstration, training, or clinical investigation</strong>
+        per Rules 31 and 40 of the Medical Devices Rules, 2017.
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(b)</td>
+      <td>
+        <strong>Absolute Prohibition of Commercial Sale:</strong> We strictly affirm that these devices shall <strong>never be sold,
+        offered for sale, commercialized, or distributed in the commercial market in India</strong> under any circumstances.
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(c)</td>
+      <td>
+        <strong>Quantity and Batch Control:</strong> The total quantity manufactured or imported shall be restricted to
+        <strong>{{ form_data.test_quantity | default("the exact quantity approved by the Licensing Authority in Form MD-13/MD-17") }}</strong>,
+        which is the minimum batch required for conducting the specified evaluation protocols.
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(d)</td>
+      <td>
+        <strong>Evaluation Site Traceability:</strong> All tests, clinical trials, or bench investigations shall be conducted exclusively at
+        <strong>{{ form_data.testing_facility | default("authorized testing laboratories, clinical trial sites, or accredited institutional facilities approved by CDSCO") }}</strong>.
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(e)</td>
+      <td>
+        <strong>Disposition &amp; Audit Trail:</strong> Complete and unbroken records of import/manufacture, testing consumption,
+        and destruction of remaining units shall be maintained and produced before the Central or State Licensing Authority upon inspection.
+        Unused units shall either be re-exported or destroyed in compliance with Bio-Medical Waste Management Rules.
+      </td>
+    </tr>
+  </table>
+
+{% elif mode == "animal_tissue" %}
+  <h2 class="section-heading">2. Undertaking on Biological Material Sourcing &amp; TSE/BSE Controls</h2>
+  <table class="clause-table">
+    <tr>
+      <td class="clause-num">(a)</td>
+      <td>
+        <strong>Statutory Compliance with ISO 22442:</strong> The subject medical devices utilize biological tissues or derivatives.
+        The design, sourcing, and processing of such materials comply strictly with <strong>ISO 22442-1</strong> (Risk management),
+        <strong>ISO 22442-2</strong> (Controls on sourcing, collection and handling), and <strong>ISO 22442-3</strong> (Validation of elimination and/or inactivation of viruses and TSE agents).
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(b)</td>
+      <td>
+        <strong>Geographical Origin &amp; Negligible Risk Herds:</strong> All biological tissues are sourced solely from countries
+        classified as having a <strong>Negligible BSE Risk</strong> category by the World Organisation for Animal Health (WOAH / OIE).
+        Animals undergo ante-mortem and post-mortem veterinary inspection by official government authorities.
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(c)</td>
+      <td>
+        <strong>Specified Risk Materials (SRM) Exclusion:</strong> Under no circumstances are Specified Risk Materials
+        (including brain, spinal cord, eyes, tonsils, or distal ileum of bovine origin) utilized in the device composition or manufacturing process.
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(d)</td>
+      <td>
+        <strong>Validated Clearance &amp; Inactivation:</strong> The production process incorporates validated viral reduction
+        and prion inactivation steps demonstrating documented log-reduction factors as submitted in Chapter 6.4 of the Device Master File.
+      </td>
+    </tr>
+  </table>
+
+  <!-- Biological Source Materials Matrix -->
+  <h2 class="section-heading">3. Biological Tissue Sourcing &amp; Inactivation Matrix</h2>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th style="width: 20%;">Material / Tissue</th>
+        <th style="width: 18%;">Species Origin</th>
+        <th style="width: 22%;">Country of Origin &amp; WOAH Status</th>
+        <th style="width: 40%;">Inactivation / Clearance Methodology</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if form_data.biological_materials and form_data.biological_materials is iterable and form_data.biological_materials is not string %}
+        {% for mat in form_data.biological_materials %}
+          <tr>
+            <td><strong>{{ mat.material_name | default("Tissue Component") }}</strong></td>
+            <td>{{ mat.species | default("Bovine / Porcine") }}</td>
+            <td>{{ mat.origin_country | default("Australia / New Zealand (Negligible Risk)") }}</td>
+            <td>{{ mat.clearance_method | default("Validated chemical sterilization, alkaline treatment, and cross-linking per ISO 22442-3") }}</td>
+          </tr>
+        {% endfor %}
+      {% else %}
+        <tr>
+          <td><strong>{{ form_data.tissue_type | default("Animal-Derived Component / Pericardium / Collagen") }}</strong></td>
+          <td>{{ form_data.animal_species | default("Bovine / Porcine Origin") }}</td>
+          <td>{{ form_data.country_of_origin | default("Australia / New Zealand (WOAH Negligible BSE Risk)") }}</td>
+          <td>{{ form_data.clearance_method | default("Validated chemical extraction, alkaline prion reduction, and cross-linking per ISO 22442-3") }}</td>
+        </tr>
+      {% endif %}
+    </tbody>
+  </table>
+
+{% else %}
+  <h2 class="section-heading">2. Undertaking on Non-Animal Origin &amp; TSE/BSE Freedom</h2>
+  <table class="clause-table">
+    <tr>
+      <td class="clause-num">(a)</td>
+      <td>
+        <strong>Complete Absence of Biological Tissues:</strong> We hereby solemnly affirm that the subject medical device family
+        is manufactured exclusively from <strong>synthetic, polymeric, metallic, elastomeric, ceramic, or inorganic materials</strong>.
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(b)</td>
+      <td>
+        <strong>Zero Animal-Derived Derivatives:</strong> No raw materials, ingredients, additives, lubricants, or processing aids
+        derived from animal or human origin (including tallow derivatives, animal gelatin, bovine serum albumin, or porcine heparin)
+        are incorporated into the finished product or used during the manufacturing cycle.
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(c)</td>
+      <td>
+        <strong>Absence of Prion / TSE / BSE Risk:</strong> Consequently, the subject medical devices do not present any risk of
+        transmitting Transmissible Spongiform Encephalopathies (TSE), Bovine Spongiform Encephalopathy (BSE), Creutzfeldt-Jakob Disease (CJD/vCJD),
+        or related viral/prion zoonotic pathogens.
+      </td>
+    </tr>
+    <tr>
+      <td class="clause-num">(d)</td>
+      <td>
+        <strong>Manufacturing Facility Integrity:</strong> The manufacturing, assembly, and packaging cleanroom lines are
+        segregated and fully dedicated, eliminating any possibility of cross-contamination with biological tissues or animal derivatives.
+      </td>
+    </tr>
+  </table>
+
+  <h2 class="section-heading">3. Device Material Composition Summary</h2>
+  <table class="kv-table">
+    <tr>
+      <th>Primary Material Composition</th>
+      <td>{{ form_data.materials_composition | default("Medical-grade polymers, surgical-grade metals, ceramics, and biocompatible synthetic elastomers compliant with ISO 10993.") }}</td>
+    </tr>
+    <tr>
+      <th>Animal / Human Biological Content</th>
+      <td><strong>NIL (0.00%) &ndash; Completely Synthetic / Inorganic</strong></td>
+    </tr>
+    <tr>
+      <th>Applicable Biocompatibility Standard</th>
+      <td>ISO 10993-1:2018 (Biological evaluation of medical devices)</td>
+    </tr>
+  </table>
+{% endif %}
+
+<!-- Mandatory Statutory Liability & Authenticity Statement -->
+<h2 class="section-heading">{% if mode == "animal_tissue" %}4{% else %}3{% if mode == "synthetic_non_animal" %}4{% endif %}{% endif %}. Legal Affirmation &amp; Authenticity</h2>
+<p>
+  We confirm that the information provided in this undertaking is true, correct, and complete in all material respects.
+  We are fully aware that providing false, misleading, or fabricated data to the Central Licensing Authority constitutes a cognizable offense
+  punishable under Section 18 and Section 27 of the Drugs and Cosmetics Act, 1940 and the Medical Devices Rules, 2017, leading to immediate
+  cancellation of license and legal prosecution.
+</p>
+
+<!-- Execution & Signature Block -->
+<div class="signature-block">
+  <table class="signature-table">
+    <tr>
+      <td style="width: 50%;">
+        <strong>Place:</strong> {{ form_data.place | default(context.manufacturer.country, true) | default(context.applicant.registered_address, true) | default("On File") }}<br />
+        <strong>Date:</strong> {{ form_data.issue_date | default(context.submission.submission_date, true) | default("Current Date", true) }}
+        <br /><br />
+        <div class="seal-box">
+          Official Corporate Seal / Stamp
+        </div>
+      </td>
+      <td style="width: 50%;" class="text-right">
+        <div class="signatory-line" style="margin-left: auto;">
+          <strong>{{ context.manufacturer.signatory_name | default(context.applicant.signatory_name, true) | default("Authorized Signatory") }}</strong><br />
+          <span>{{ context.manufacturer.signatory_designation | default(context.applicant.signatory_designation, true) | default("Director / VP Regulatory Affairs") }}</span><br />
+          <span style="font-size: 8.5pt; color: #475569;">For and on behalf of {{ mfg_name }}</span>
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
+{% endblock %}
