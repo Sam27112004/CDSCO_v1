@@ -30,6 +30,16 @@ from app.services.pdf_inspector import (
     PdfEncryptedError,
     PdfEmptyError,
 )
+from app.services.generator_service import (
+    GeneratorService,
+    generator_service,
+    GenerationResult,
+    GeneratorError,
+    TemplateNotFoundError,
+    ContextResolutionError,
+    CompilationError,
+    TEMPLATE_MAP,
+)
 
 __all__ = [
     "DefinitionService",
@@ -55,6 +65,14 @@ __all__ = [
     "PdfCorruptedError",
     "PdfEncryptedError",
     "PdfEmptyError",
+    "GeneratorService",
+    "generator_service",
+    "GenerationResult",
+    "GeneratorError",
+    "TemplateNotFoundError",
+    "ContextResolutionError",
+    "CompilationError",
+    "TEMPLATE_MAP",
 ]
 
 
