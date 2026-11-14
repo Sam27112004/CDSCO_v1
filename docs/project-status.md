@@ -79,7 +79,7 @@
 
 ### Task 2.2: Engine 1 – Guided Form Questionnaire Pipeline
 - [x] **2.2.1:** Build `GeneratorService` executing Jinja2 context merge and WeasyPrint headless PDF compilation.
-- [ ] **2.2.2:** Build `POST /api/v1/submissions/{id}/slots/{slot_id}/generate` endpoint.
+- [x] **2.2.2:** Build `POST /api/v1/submissions/{id}/slots/{slot_id}/generate` endpoint.
 - [ ] **2.2.3:** Build `DynamicFormRenderer` component in Next.js using React Hook Form and Zod schemas.
 - [ ] **2.2.4:** Implement Dual Fulfillment Toggle (Option A: Upload vs Option B: Generate) in UI.
 

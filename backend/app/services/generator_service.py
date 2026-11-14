@@ -418,9 +418,13 @@ class GeneratorService:
             app_code = "MD-14"
             if submission.application_definition:
                 app_code = getattr(submission.application_definition, "code", "MD-14")
-            slot_spec = definition_service.get_slot_by_id(app_code, slot_id)
-            if slot_spec and slot_spec.get("template_key"):
-                template_key = slot_spec["template_key"]
+            try:
+                blueprint = definition_service.get_blueprint(app_code)
+                slot_spec = definition_service.get_slot_by_id(blueprint, slot_id)
+                if slot_spec and getattr(slot_spec, "template_key", None):
+                    template_key = slot_spec.template_key
+            except Exception:
+                pass
 
         if not template_key:
             raise TemplateNotFoundError(f"No statutory template configured for slot '{slot_id}'")

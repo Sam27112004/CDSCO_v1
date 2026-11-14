@@ -8,7 +8,7 @@ import random
 import uuid
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, Path as UrlPath, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Path as UrlPath, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -20,12 +20,21 @@ from app.models.evidence import EvidenceLink
 from app.models.submission import Submission
 from app.models.submission_entity import SubmissionEntity
 from app.schemas.submission import (
+    SlotGenerateRequest,
+    SlotGenerateResponse,
     SubmissionCreate,
     SubmissionDetailResponse,
     SubmissionSummaryResponse,
     SubmissionUpdate,
 )
 from app.services.definition_service import definition_service
+from app.services.generator_service import (
+    CompilationError,
+    ContextResolutionError,
+    TemplateNotFoundError,
+    generator_service,
+)
+from app.services.storage import StorageProvider, get_storage_provider
 
 router = APIRouter(prefix="/submissions", tags=["Submissions"])
 
@@ -375,3 +384,69 @@ async def delete_submission(
     await db.delete(sub)
     await db.commit()
     return None
+
+
+@router.post(
+    "/{submission_id}/slots/{slot_id}/generate",
+    response_model=SlotGenerateResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Generate statutory document and fulfill checklist slot (Engine 1)",
+)
+async def generate_slot_document(
+    submission_id: uuid.UUID = UrlPath(..., description="Target submission identifier"),
+    slot_id: str = UrlPath(..., description="Target checklist slot identifier (e.g. '1.0', '10.8', '4.0')"),
+    payload: SlotGenerateRequest = Body(default_factory=SlotGenerateRequest),
+    db: AsyncSession = Depends(get_db),
+    storage: StorageProvider = Depends(get_storage_provider),
+) -> SlotGenerateResponse:
+    """Generates a statutory document (PDF via WeasyPrint/PyMuPDF or DOCX via docxtpl),
+
+    persists it into object storage, associates it with the slot entity,
+    and transitions slot status to 'SATISFIED'.
+    """
+    form_values = payload.get_merged_values()
+
+    try:
+        evidence_doc, updated_entity = await generator_service.generate_and_fulfill_slot(
+            db=db,
+            submission_id=submission_id,
+            slot_id=slot_id,
+            form_values=form_values,
+            storage_provider=storage,
+        )
+    except ContextResolutionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except TemplateNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except CompilationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Document generation failed: {str(exc)}",
+        ) from exc
+
+    download_url = f"/api/v1/evidence/{evidence_doc.id}/stream"
+    metadata = evidence_doc.extracted_metadata or {}
+
+    return SlotGenerateResponse(
+        document_id=evidence_doc.id,
+        submission_id=submission_id,
+        slot_id=slot_id,
+        slot_title=updated_entity.slot_title,
+        status=updated_entity.status,
+        fulfillment_mode=updated_entity.fulfillment_mode,
+        template_key=metadata.get("template_key", form_values.get("template_key", "statutory_document")),
+        original_filename=evidence_doc.original_filename,
+        download_url=download_url,
+        mime_type=evidence_doc.mime_type,
+        file_size_bytes=evidence_doc.file_size_bytes,
+        page_count=evidence_doc.page_count,
+        sha256_hash=metadata.get("sha256", ""),
+        engine_used=metadata.get("engine", "engine1"),
+        generated_at=evidence_doc.uploaded_at,
+    )

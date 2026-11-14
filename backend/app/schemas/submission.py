@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 import uuid
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SubmissionCreate(BaseModel):
@@ -123,3 +123,51 @@ class SubmissionDetailResponse(SubmissionSummaryResponse):
 
     class Config:
         from_attributes = True
+
+
+class SlotGenerateRequest(BaseModel):
+    """Request payload for Engine 1 statutory form generation."""
+
+    template_key: Optional[str] = Field(
+        default=None,
+        description="Explicit template key override. If omitted, resolved from slot blueprint.",
+    )
+    form_values: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="Questionnaire form field values.",
+    )
+
+    model_config = ConfigDict(extra="allow")
+
+    def get_merged_values(self) -> Dict[str, Any]:
+        """Extracts values whether passed inside form_values or top-level."""
+        data = dict(self.form_values)
+        if self.model_extra:
+            for k, v in self.model_extra.items():
+                if k not in data:
+                    data[k] = v
+        if self.template_key:
+            data["template_key"] = self.template_key
+        return data
+
+
+class SlotGenerateResponse(BaseModel):
+    """Response payload returned when a statutory document is generated for a slot."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    document_id: uuid.UUID = Field(description="Unique identifier of the generated EvidenceDocument")
+    submission_id: uuid.UUID = Field(description="Parent submission identifier")
+    slot_id: str = Field(description="Checklist slot identifier (e.g. '1.0', '10.8')")
+    slot_title: str = Field(description="Statutory title of the checklist slot")
+    status: str = Field(default="SATISFIED", description="Updated fulfillment status of the slot")
+    fulfillment_mode: str = Field(default="GENERATE", description="Fulfillment mode set to GENERATE")
+    template_key: str = Field(description="Template key used to render the document")
+    original_filename: str = Field(description="Generated filename")
+    download_url: str = Field(description="Direct URL to stream or download the generated document")
+    mime_type: str = Field(description="Document MIME type (PDF or DOCX)")
+    file_size_bytes: int = Field(description="Binary size in bytes")
+    page_count: int = Field(description="Page count of the generated document")
+    sha256_hash: str = Field(description="Cryptographic SHA-256 digest of the document")
+    engine_used: str = Field(description="Compilation engine utilized (weasyprint, pymupdf_story, docxtpl)")
+    generated_at: datetime = Field(description="Timestamp of document compilation")

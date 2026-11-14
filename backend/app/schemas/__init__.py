@@ -20,6 +20,15 @@ from app.schemas.evidence import (
     PdfInspectionResult,
     PdfPageGeometry,
 )
+from app.schemas.submission import (
+    SubmissionCreate,
+    SubmissionSummaryResponse,
+    SubmissionDetailResponse,
+    SubmissionEntityResponse,
+    SubmissionUpdate,
+    SlotGenerateRequest,
+    SlotGenerateResponse,
+)
 
 __all__ = [
     "HealthResponse",
@@ -38,6 +47,13 @@ __all__ = [
     "EvidenceLinkResponse",
     "PdfInspectionResult",
     "PdfPageGeometry",
+    "SubmissionCreate",
+    "SubmissionSummaryResponse",
+    "SubmissionDetailResponse",
+    "SubmissionEntityResponse",
+    "SubmissionUpdate",
+    "SlotGenerateRequest",
+    "SlotGenerateResponse",
 ]
 
 
