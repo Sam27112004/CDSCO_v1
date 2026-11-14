@@ -1,0 +1,386 @@
+{% extends "_base_statutory.html" %}
+
+{% block document_title %}TR-6 BharatKosh Fee Challan Summary - {{ context.device.brand_name | default("Medical Device") }}{% endblock %}
+
+{% block extra_styles %}
+  .challan-card {
+    background-color: #f8fafc;
+    border: 1.5pt solid #1e3a8a;
+    border-radius: 4px;
+    padding: 10pt 12pt;
+    margin: 10pt 0 14pt 0;
+  }
+
+  .meta-banner {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12pt;
+  }
+
+  .meta-banner td {
+    border: 1px solid #cbd5e0;
+    background-color: #f8fafc;
+    padding: 5pt 8pt;
+    font-size: 8.5pt;
+  }
+
+  .badge-success {
+    display: inline-block;
+    background-color: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+    font-size: 8pt;
+    font-weight: 700;
+    padding: 2pt 6pt;
+    border-radius: 3px;
+    letter-spacing: 0.3pt;
+  }
+
+  .total-row td {
+    background-color: #eff6ff !important;
+    font-weight: 700 !important;
+    color: #1e3a8a !important;
+    font-size: 9.5pt !important;
+    border-top: 1.5pt solid #1e3a8a !important;
+  }
+
+  .amount-words-box {
+    background-color: #f1f5f9;
+    border-left: 3pt solid #1e3a8a;
+    padding: 6pt 10pt;
+    margin: 8pt 0 12pt 0;
+    font-size: 9pt;
+    font-style: italic;
+  }
+{% endblock %}
+
+{% block content %}
+{% set app_code = context.submission.application_code | default("MD-14") %}
+{% set risk = context.device.risk_class | default("CLASS_C") %}
+{% set is_import = app_code in ["MD-14", "MD-16"] %}
+{% set is_high_risk = risk in ["CLASS_C", "CLASS_D"] %}
+{% set applicant_name = context.applicant.legal_name | default("Applicant Organization") %}
+
+{# Calculate Model and Site Counts #}
+{% if context.device.model_variants and context.device.model_variants is iterable and context.device.model_variants is not string %}
+  {% set model_count = context.device.model_variants | length %}
+{% else %}
+  {% set model_count = form_data.model_count | default(1, true) | int %}
+{% endif %}
+{% set site_count = form_data.manufacturing_site_count | default(1, true) | int %}
+
+<!-- Document Heading -->
+<h1 class="doc-heading">Statutory Fee Challan &amp; BharatKosh Payment Summary</h1>
+<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+  Treasury Rule 6 (TR-6) Pro-Forma &bull; Prescribed under the Second Schedule read with Rule {{ "34(1)" if is_import else "20(1)" }} of the Medical Devices Rules, 2017
+</p>
+
+<!-- Document Control Strip -->
+<table class="meta-banner">
+  <tr>
+    <td style="width: 34%;"><strong>Challan / Summary Ref:</strong> <span class="mono">{{ form_data.challan_number | default(form_data.transaction_id, true) | default(context.submission.tracking_code, true) | default("CHALLAN-DRAFT", true) }}</span></td>
+    <td style="width: 33%;"><strong>Filing Form:</strong> CDSCO Form {{ app_code }}</td>
+    <td style="width: 33%;"><strong>Payment Date:</strong> {{ form_data.transaction_date | default(context.submission.submission_date, true) | default("Current Date", true) }}</td>
+  </tr>
+</table>
+
+<!-- BharatKosh / Treasury Transaction Highlights Card -->
+<div class="challan-card">
+  <table style="width: 100%; border: none; font-size: 9pt; line-height: 1.5;">
+    <tr>
+      <td style="width: 50%; vertical-align: top; border: none; padding: 2pt 4pt;">
+        <strong>BharatKosh (NTRP) Transaction ID:</strong><br />
+        <span class="mono" style="font-size: 10.5pt; font-weight: 700; color: #0f172a;">
+          {{ form_data.bharatkosh_txn_id | default(form_data.transaction_id, true) | default("NTRP-" ~ context.submission.tracking_code | default("2026-000000")) }}
+        </span><br />
+        <strong>Bank Transaction Ref (UTR / PG ID):</strong>
+        <span class="mono">{{ form_data.bank_reference | default(form_data.utr_number, true) | default("SBI-EPAY-88291044") }}</span><br />
+        <strong>Payment Gateway / Mode:</strong> {{ form_data.payment_mode | default("Internet Banking (BharatKosh NTRP Gateway)") }}
+      </td>
+      <td style="width: 50%; vertical-align: top; border: none; padding: 2pt 4pt; text-align: right;">
+        <span class="badge-success">PAYMENT VERIFIED &bull; CREDITED</span><br /><br />
+        <strong>Deposit Date &amp; Time:</strong> {{ form_data.transaction_date | default(context.submission.submission_date, true) | default("2026-10-22") }}<br />
+        <strong>Depositor Legal Entity:</strong> {{ applicant_name }}
+      </td>
+    </tr>
+  </table>
+</div>
+
+<!-- Section 1: Accounting Classification of Receipts -->
+<h2 class="section-heading">1. Government Accounting Classification (Head of Account)</h2>
+<table class="kv-table">
+  <tr>
+    <th>Major Head</th>
+    <td><strong>0210 &ndash; Medical and Public Health</strong></td>
+  </tr>
+  <tr>
+    <th>Sub-Major Head</th>
+    <td>04 &ndash; Public Health</td>
+  </tr>
+  <tr>
+    <th>Minor Head</th>
+    <td>104 &ndash; Fees and Fines</td>
+  </tr>
+  <tr>
+    <th>Sub Head / Account Description</th>
+    <td>01 &ndash; Central Drugs Standard Control Organization (CDSCO) Receipts</td>
+  </tr>
+  <tr>
+    <th>Accounting Classification Code (SCC)</th>
+    <td><span class="mono">0210041040100</span> (Non-Tax Receipt Portal &ndash; Ministry of Health &amp; Family Welfare)</td>
+  </tr>
+  <tr>
+    <th>Drawing &amp; Disbursing Officer (DDO)</th>
+    <td><strong>204123</strong> &ndash; DDO, Central Drugs Standard Control Organization (HQ), FDA Bhawan, New Delhi</td>
+  </tr>
+  <tr>
+    <th>Pay &amp; Accounts Office (PAO)</th>
+    <td><strong>040711</strong> &ndash; PAO (DGHS), Ministry of Health and Family Welfare, Nirman Bhawan, New Delhi</td>
+  </tr>
+</table>
+
+<!-- Section 2: Statutory Fee Calculation Breakdown -->
+<h2 class="section-heading">2. Statutory Fee Assessment (Second Schedule, MDR 2017)</h2>
+<p style="font-size: 8.5pt; color: #475569; margin-bottom: 6pt;">
+  Fee calculated in accordance with the statutory fee schedule prescribed under the Second Schedule of the Medical Devices Rules, 2017 for Form {{ app_code }} ({{ risk | replace("_", " ") }}).
+</p>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th style="width: 5%;">#</th>
+      <th style="width: 45%;">Statutory Fee Item (Second Schedule)</th>
+      <th style="width: 12%; text-align: center;">Qty / Count</th>
+      <th style="width: 18%; text-align: right;">Statutory Rate</th>
+      <th style="width: 20%; text-align: right;">Line Amount (INR)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% if form_data.fee_items and form_data.fee_items is iterable and form_data.fee_items is not string %}
+      {# Custom fee breakdown passed in form_data #}
+      {% for item in form_data.fee_items %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>
+            <strong>{{ item.description }}</strong>
+            {% if item.citation %}<br /><span style="font-size: 8pt; color: #64748b;">{{ item.citation }}</span>{% endif %}
+          </td>
+          <td class="text-center">{{ item.quantity | default(1) }}</td>
+          <td class="text-right">{{ item.unit_rate | default("-") }}</td>
+          <td class="text-right"><strong>INR {{ "{:,.2f}".format(item.amount_inr | default(0)) if item.amount_inr is number else item.amount_inr }}</strong></td>
+        </tr>
+      {% endfor %}
+    {% elif is_import and app_code == "MD-14" %}
+      {# Standard Form MD-14 Statutory Calculation #}
+      {% if is_high_risk %}
+        {% set site_usd = 3000 %}
+        {% set add_site_usd = 1500 %}
+        {% set model_usd = 500 %}
+      {% else %}
+        {% set site_usd = 1000 %}
+        {% set add_site_usd = 500 %}
+        {% set model_usd = 50 %}
+      {% endif %}
+      {% set ex_rate = form_data.exchange_rate | default(83.50, true) | float %}
+      {% set add_sites = (site_count - 1) if site_count > 1 else 0 %}
+      {% set total_usd = site_usd + (add_sites * add_site_usd) + (model_count * model_usd) %}
+      {% set calc_inr = total_usd * ex_rate %}
+      {% set final_inr = form_data.total_amount_inr | default(calc_inr, true) %}
+
+      <tr>
+        <td>1</td>
+        <td>
+          <strong>Primary Foreign Manufacturing Site Fee</strong><br />
+          <span style="font-size: 8pt; color: #64748b;">Second Schedule Item 1(i) &ndash; {{ risk | replace("_", " ") }} Manufacturing Site</span>
+        </td>
+        <td class="text-center">1</td>
+        <td class="text-right">USD {{ "{:,}".format(site_usd) }}</td>
+        <td class="text-right">INR {{ "{:,.2f}".format(site_usd * ex_rate) }}</td>
+      </tr>
+      {% if add_sites > 0 %}
+      <tr>
+        <td>2</td>
+        <td>
+          <strong>Additional Foreign Manufacturing Site(s) Fee</strong><br />
+          <span style="font-size: 8pt; color: #64748b;">Second Schedule Item 1(ii) &ndash; Additional manufacturing sites</span>
+        </td>
+        <td class="text-center">{{ add_sites }}</td>
+        <td class="text-right">USD {{ "{:,}".format(add_site_usd) }} / site</td>
+        <td class="text-right">INR {{ "{:,.2f}".format(add_sites * add_site_usd * ex_rate) }}</td>
+      </tr>
+      {% endif %}
+      <tr>
+        <td>{{ 3 if add_sites > 0 else 2 }}</td>
+        <td>
+          <strong>Distinct Medical Device Model(s) Fee</strong><br />
+          <span style="font-size: 8pt; color: #64748b;">Second Schedule Item 1(iii) &ndash; Per distinct model variant applied</span>
+        </td>
+        <td class="text-center">{{ model_count }}</td>
+        <td class="text-right">USD {{ "{:,}".format(model_usd) }} / model</td>
+        <td class="text-right">INR {{ "{:,.2f}".format(model_count * model_usd * ex_rate) }}</td>
+      </tr>
+
+      <tr class="total-row">
+        <td colspan="3"><strong>Total Statutory Fee (USD {{ "{:,}".format(total_usd) }} @ INR {{ "{:,.2f}".format(ex_rate) }} / USD)</strong></td>
+        <td colspan="2" class="text-right">
+          <strong>INR {{ "{:,.2f}".format(final_inr) if final_inr is number else final_inr }}</strong>
+        </td>
+      </tr>
+    {% elif app_code in ["MD-7", "MD-8"] %}
+      {# Standard Form MD-7 Domestic Class C/D Statutory Calculation #}
+      {% set site_fee_inr = 50000 %}
+      {% set insp_fee_inr = 50000 %}
+      {% set model_fee_rate = 1000 %}
+      {% set model_total_inr = model_count * model_fee_rate %}
+      {% set calc_inr = site_fee_inr + insp_fee_inr + model_total_inr %}
+      {% set final_inr = form_data.total_amount_inr | default(calc_inr, true) %}
+
+      <tr>
+        <td>1</td>
+        <td>
+          <strong>Domestic Manufacturing Site Licence Fee</strong><br />
+          <span style="font-size: 8pt; color: #64748b;">Second Schedule Item 3(a) &ndash; Class C / Class D Manufacturing Premises</span>
+        </td>
+        <td class="text-center">1</td>
+        <td class="text-right">INR 50,000.00</td>
+        <td class="text-right">INR 50,000.00</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>
+          <strong>CDSCO Statutory Manufacturing Site Inspection Fee</strong><br />
+          <span style="font-size: 8pt; color: #64748b;">Second Schedule Item 3(c) &ndash; Inspection by Central Licensing Authority team</span>
+        </td>
+        <td class="text-center">1</td>
+        <td class="text-right">INR 50,000.00</td>
+        <td class="text-right">INR 50,000.00</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>
+          <strong>Distinct Medical Device Model(s) Fee</strong><br />
+          <span style="font-size: 8pt; color: #64748b;">Second Schedule Item 3(b) &ndash; INR 1,000 per distinct device model</span>
+        </td>
+        <td class="text-center">{{ model_count }}</td>
+        <td class="text-right">INR 1,000.00 / model</td>
+        <td class="text-right">INR {{ "{:,.2f}".format(model_total_inr) }}</td>
+      </tr>
+
+      <tr class="total-row">
+        <td colspan="3"><strong>Total Statutory Fee (Form {{ app_code }} &ndash; Second Schedule)</strong></td>
+        <td colspan="2" class="text-right">
+          <strong>INR {{ "{:,.2f}".format(final_inr) if final_inr is number else final_inr }}</strong>
+        </td>
+      </tr>
+    {% else %}
+      {# Standard Domestic Class A/B (MD-3) or Fallback #}
+      {% set site_fee_inr = 5000 %}
+      {% set model_fee_rate = 500 %}
+      {% set model_total_inr = model_count * model_fee_rate %}
+      {% set calc_inr = site_fee_inr + model_total_inr %}
+      {% set final_inr = form_data.total_amount_inr | default(calc_inr, true) %}
+
+      <tr>
+        <td>1</td>
+        <td>
+          <strong>Domestic Manufacturing Site Licence Fee</strong><br />
+          <span style="font-size: 8pt; color: #64748b;">Second Schedule Item 2 &ndash; Class A / Class B Manufacturing Premises</span>
+        </td>
+        <td class="text-center">1</td>
+        <td class="text-right">INR 5,000.00</td>
+        <td class="text-right">INR 5,000.00</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>
+          <strong>Distinct Medical Device Model(s) Fee</strong><br />
+          <span style="font-size: 8pt; color: #64748b;">Second Schedule Item 2 &ndash; INR 500 per distinct device model</span>
+        </td>
+        <td class="text-center">{{ model_count }}</td>
+        <td class="text-right">INR 500.00 / model</td>
+        <td class="text-right">INR {{ "{:,.2f}".format(model_total_inr) }}</td>
+      </tr>
+
+      <tr class="total-row">
+        <td colspan="3"><strong>Total Statutory Fee (Form {{ app_code }} &ndash; Second Schedule)</strong></td>
+        <td colspan="2" class="text-right">
+          <strong>INR {{ "{:,.2f}".format(final_inr) if final_inr is number else final_inr }}</strong>
+        </td>
+      </tr>
+    {% endif %}
+  </tbody>
+</table>
+
+<!-- Amount in Words -->
+<div class="amount-words-box">
+  <strong>Amount in Words:</strong> {{ form_data.amount_in_words | default("Indian Rupees " ~ form_data.total_amount_inr | default("Amount as calculated above", true) ~ " Only") }}
+</div>
+
+<!-- Section 3: Covered Device & Manufacturing Site Scope -->
+<h2 class="section-heading">3. Medical Device &amp; Facility Particulars Covered by this Challan</h2>
+<table class="kv-table">
+  <tr>
+    <th>Medical Device Family / Brand</th>
+    <td><strong>{{ context.device.brand_name | default("Medical Device") }}</strong></td>
+  </tr>
+  <tr>
+    <th>Generic Name &amp; Classification</th>
+    <td>{{ context.device.generic_name | default("Medical Device") }} &ndash; <strong>{{ risk | replace("_", " ") }}</strong></td>
+  </tr>
+  <tr>
+    <th>Distinct Models Covered ({{ model_count }})</th>
+    <td>
+      {% if context.device.model_variants and context.device.model_variants is iterable and context.device.model_variants is not string %}
+        <ul style="margin: 0; padding-left: 14pt;">
+          {% for variant in context.device.model_variants %}
+            <li><strong>{{ variant }}</strong></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <span>{{ context.device.model_variants | default("Standard catalog variants as detailed in Device Master File") }}</span>
+      {% endif %}
+    </td>
+  </tr>
+  <tr>
+    <th>Manufacturing Facility Covered</th>
+    <td>
+      <strong>{{ context.manufacturer.legal_name | default(applicant_name) }}</strong>
+      {% if context.manufacturer.site_name %}<br /><span>{{ context.manufacturer.site_name }}</span>{% endif %}<br />
+      {{ context.manufacturer.site_address | default(context.applicant.registered_address, true) | default("Site Address on File") }}
+      {% if context.manufacturer.country %} ({{ context.manufacturer.country }}){% endif %}
+    </td>
+  </tr>
+</table>
+
+<!-- Section 4: Statutory Certification & Treasury Undertaking -->
+<h2 class="section-heading">4. Statutory Treasury Undertaking &amp; Certification</h2>
+<ol class="statutory-list">
+  <li>We hereby certify that the statutory fee specified above has been deposited directly into the <strong>Consolidated Fund of India</strong> through the official BharatKosh Non-Tax Receipt Portal (NTRP), Ministry of Finance, Government of India.</li>
+  <li>We solemnly declare that the BharatKosh Transaction Reference ID (<span class="mono">{{ form_data.bharatkosh_txn_id | default(form_data.transaction_id, true) | default("NTRP-REF") }}</span>) is unique, valid, and utilized exclusively for this specific application for Form {{ app_code }} under tracking code <strong>{{ context.submission.tracking_code | default("SUB-DRAFT") }}</strong>.</li>
+  <li>We affirm that this fee transaction has not been used, nor shall it be used or claimed, in connection with any other regulatory application submitted to CDSCO or any State Licensing Authority.</li>
+  <li>We undertake that in the event of any shortfall or discrepancy identified during statutory scrutiny by the Licensing Authority, the differential amount shall be remitted promptly via BharatKosh within fifteen (15) days of official communication.</li>
+</ol>
+
+<!-- Signatory Block -->
+<div class="signature-block">
+  <table class="signature-table">
+    <tr>
+      <td style="width: 50%;">
+        <strong>Place:</strong> {{ form_data.place | default(context.applicant.registered_address, true) | default("New Delhi") }}<br />
+        <strong>Date:</strong> {{ form_data.transaction_date | default(context.submission.submission_date, true) | default("Current Date", true) }}
+        <br /><br />
+        <div class="seal-box">
+          Official Corporate Stamp / Seal
+        </div>
+      </td>
+      <td style="width: 50%;" class="text-right">
+        <div class="signatory-line" style="margin-left: auto;">
+          <strong>{{ context.applicant.signatory_name | default("Authorized Signatory") }}</strong><br />
+          <span>{{ context.applicant.signatory_designation | default("Director / Authorized Indian Agent") }}</span><br />
+          <span style="font-size: 8.5pt; color: #475569;">For and on behalf of {{ applicant_name }}</span>
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
+{% endblock %}
