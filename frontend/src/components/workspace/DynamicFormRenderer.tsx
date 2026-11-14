@@ -152,7 +152,7 @@ export function DynamicFormRenderer({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
+    <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-5 space-y-5">
       {/* Engine 1 Header Banner */}
       <div className="border-b border-slate-100 pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

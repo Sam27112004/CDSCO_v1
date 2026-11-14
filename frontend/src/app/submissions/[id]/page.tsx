@@ -308,8 +308,9 @@ export default function SubmissionWorkspacePage() {
               {/* 8-Point Regulatory Guidance Card */}
               <GuidanceCard entity={activeEntity} />
 
-              {/* Slot Action Area (Attached Files & Upload) */}
+              {/* Slot Action Area (Dual Fulfillment: Upload / Generate) */}
               <SlotActionArea
+                submission={submission}
                 submissionId={submissionId}
                 entity={activeEntity}
               />

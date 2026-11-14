@@ -1,40 +1,75 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   FileText,
   FileCheck2,
   Trash2,
   AlertCircle,
   Eye,
+  UploadCloud,
+  Sparkles,
 } from "lucide-react";
-import { SubmissionEntity, EvidenceLink } from "@/types/regulatory";
+import { Submission, SubmissionEntity, EvidenceLink } from "@/types/regulatory";
 import { useUnlinkEvidence } from "@/hooks/useEvidence";
 import { FileUploadDropzone } from "./FileUploadDropzone";
+import { DynamicFormRenderer } from "./DynamicFormRenderer";
 import { PdfViewerModal } from "./PdfViewerModal";
 
 interface SlotActionAreaProps {
-  submissionId: string;
+  submission: Submission;
+  submissionId?: string;
   entity: SubmissionEntity;
   onPreviewDocument?: (documentId: string) => void;
 }
 
 export function SlotActionArea({
+  submission,
   submissionId,
   entity,
   onPreviewDocument,
 }: SlotActionAreaProps) {
+  const subId = submissionId || submission.id;
   const unlinkEvidence = useUnlinkEvidence();
   const [previewLink, setPreviewLink] = useState<EvidenceLink | null>(null);
 
   const links = entity.evidence_links || [];
   const hasDocuments = links.length > 0;
 
+  // Determine if this slot supports Engine 1 statutory document generation
+  const canGenerate = Boolean(
+    entity.template_key ||
+    (entity.fulfillment_modes && entity.fulfillment_modes.includes("GENERATE")) ||
+    (entity.form_values && entity.form_values.template_key)
+  );
+
+  // Active fulfillment tab mode
+  const [activeMode, setActiveMode] = useState<"UPLOAD" | "GENERATE">(() => {
+    if (canGenerate && entity.fulfillment_mode === "GENERATE") {
+      return "GENERATE";
+    }
+    if (canGenerate && !hasDocuments) {
+      return "GENERATE";
+    }
+    return "UPLOAD";
+  });
+
+  // Re-sync mode when switching checklist slots
+  useEffect(() => {
+    if (canGenerate && entity.fulfillment_mode === "GENERATE") {
+      setActiveMode("GENERATE");
+    } else if (canGenerate && (!entity.evidence_links || entity.evidence_links.length === 0)) {
+      setActiveMode("GENERATE");
+    } else {
+      setActiveMode("UPLOAD");
+    }
+  }, [entity.id, entity.slot_id, canGenerate, entity.fulfillment_mode, entity.evidence_links]);
+
   const handleUnlink = async (linkId: string) => {
     if (confirm("Are you sure you want to detach this document from this slot?")) {
       try {
         await unlinkEvidence.mutateAsync({
-          submissionId,
+          submissionId: subId,
           linkId,
         });
       } catch (err) {
@@ -52,18 +87,18 @@ export function SlotActionArea({
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
-      {/* Action Header */}
-      <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+      {/* Header with Slot Status and Fulfillment Tag */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <h3 className="text-sm font-bold text-slate-900">
-            Evidence Fulfillment & Document Association
+            Statutory Fulfillment & Document Association
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Satisfy this statutory requirement by attaching verified PDF, Word (.docx), or scanned image files.
+            Satisfy statutory requirements under CDSCO MDR 2017 via manual document ingestion or automated compilation.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-slate-500">Status:</span>
           {hasDocuments ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200">
@@ -79,12 +114,18 @@ export function SlotActionArea({
         </div>
       </div>
 
-      {/* Attached Documents List */}
+      {/* Attached Documents in Vault */}
       {hasDocuments && (
         <div className="space-y-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
-            Attached Documents in Vault ({links.length})
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
+              Attached Documents in Vault ({links.length})
+            </span>
+            <span className="text-[11px] text-slate-500">
+              Documents linked to this statutory checklist slot
+            </span>
+          </div>
+
           <div className="space-y-2">
             {links.map((link) => {
               const doc = link.evidence_document;
@@ -93,6 +134,9 @@ export function SlotActionArea({
               const sizeBytes = link.file_size_bytes || doc?.file_size_bytes || 0;
               const sizeKB = sizeBytes > 0 ? Math.round(sizeBytes / 1024) : 0;
               const pages = link.page_count || doc?.page_count || 1;
+              const engineUsed =
+                (link.extracted_metadata?.engine_used as string) ||
+                (doc?.extracted_metadata?.engine_used as string);
 
               return (
                 <div
@@ -108,9 +152,21 @@ export function SlotActionArea({
                       <FileText className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
-                        {title}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
+                          {title}
+                        </p>
+                        {engineUsed ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700 border border-purple-200 shrink-0">
+                            <Sparkles className="h-2.5 w-2.5" />
+                            Engine 1 ({engineUsed})
+                          </span>
+                        ) : (
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 shrink-0">
+                            Uploaded File
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
                         <span className="font-mono text-slate-600 truncate">{filename}</span>
                         <span>•</span>
@@ -149,16 +205,101 @@ export function SlotActionArea({
         </div>
       )}
 
-      {/* File Upload & Ingestion Dropzone */}
-      <div className="space-y-2 pt-2 border-t border-slate-100">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
-          {hasDocuments ? "Attach Additional Statutory File" : "Upload Statutory Evidence File"}
-        </span>
-        <FileUploadDropzone
-          submissionId={submissionId}
-          entity={entity}
-        />
-      </div>
+      {/* DUAL FULFILLMENT TOGGLE SECTION */}
+      {canGenerate ? (
+        <div className="space-y-4 pt-2 border-t border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
+                Fulfillment Route Selection
+              </span>
+              <p className="text-xs text-slate-500 mt-0.5">
+                This statutory slot can be satisfied by manual upload or by automated generation.
+              </p>
+            </div>
+
+            {/* Segmented Control Pill Toggle */}
+            <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setActiveMode("UPLOAD")}
+                className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeMode === "UPLOAD"
+                    ? "bg-white text-slate-900 shadow-2xs border border-slate-200"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <UploadCloud className="h-3.5 w-3.5 text-slate-600" />
+                <span>Option A: Upload File</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveMode("GENERATE")}
+                className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  activeMode === "GENERATE"
+                    ? "bg-blue-600 text-white shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                <span>Option B: Generate Document</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Render Active Route Body */}
+          {activeMode === "UPLOAD" ? (
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800">
+                    {hasDocuments ? "Upload Additional Evidence File" : "Upload Pre-Existing Scanned or Signed Document"}
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Attach signed corporate letterheads, apostilled powers of attorney, or lab certificates.
+                  </p>
+                </div>
+                <span className="rounded bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                  PDF, DOCX, Images
+                </span>
+              </div>
+
+              <FileUploadDropzone
+                submissionId={subId}
+                entity={entity}
+              />
+            </div>
+          ) : (
+            <DynamicFormRenderer
+              submission={submission}
+              entity={entity}
+            />
+          )}
+        </div>
+      ) : (
+        /* Direct Upload Only (Slots with no statutory generation pro-forma) */
+        <div className="space-y-3 pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
+                {hasDocuments ? "Attach Additional Statutory File" : "Upload Statutory Evidence File"}
+              </span>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Statutory evidence for this requirement must be provided as an official third-party document or certified report.
+              </p>
+            </div>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 border border-slate-200">
+              Direct Upload Only
+            </span>
+          </div>
+
+          <FileUploadDropzone
+            submissionId={subId}
+            entity={entity}
+          />
+        </div>
+      )}
 
       {/* In-Browser PDF.js Viewer Modal */}
       {previewLink && (
