@@ -74,7 +74,7 @@
 - [x] **2.1.1c:** Author `declaration_of_conformity.html` Jinja2 template (Slot 8.3 MD-14 - Manufacturer Sole Responsibility DoC).
 - [x] **2.1.1d:** Author `non_commercial_undertaking.html` and `fifth_schedule_undertaking.html` Jinja2 templates (Slot 10.13 / Slot 7.1).
 - [x] **2.1.1e:** Author `tr6_fee_challan_summary.html` Jinja2 template (Slot 2.0 - Second Schedule BharatKosh Fee Summary).
-- [ ] **2.1.2:** Author docxtpl Microsoft Word (`.docx`) template for legal stamp-paper pro-forma:
+- [x] **2.1.2:** Author docxtpl Microsoft Word (`.docx`) template for legal stamp-paper pro-forma:
   - `power_of_attorney_proforma.docx` (Slot 4.0)
 
 ### Task 2.2: Engine 1 – Guided Form Questionnaire Pipeline
