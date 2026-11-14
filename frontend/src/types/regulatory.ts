@@ -97,6 +97,8 @@ export interface SubmissionEntity {
   slot_id: string;
   slot_title: string;
   fulfillment_mode: FulfillmentMode;
+  fulfillment_modes?: FulfillmentMode[];
+  template_key?: string | null;
   status: SlotStatus;
   category?: string;
   chapter?: string;
@@ -105,6 +107,29 @@ export interface SubmissionEntity {
   form_values?: Record<string, unknown>;
   updated_at: string;
   evidence_links?: EvidenceLink[];
+}
+
+export interface SlotGenerateRequest {
+  template_key?: string;
+  form_values?: Record<string, unknown>;
+}
+
+export interface SlotGenerateResponse {
+  document_id: string;
+  submission_id: string;
+  slot_id: string;
+  slot_title: string;
+  status: SlotStatus;
+  fulfillment_mode: FulfillmentMode;
+  template_key: string;
+  original_filename: string;
+  download_url: string;
+  mime_type: string;
+  file_size_bytes: number;
+  page_count: number;
+  sha256_hash: string;
+  engine_used: string;
+  generated_at: string;
 }
 
 export interface RegulatoryContext {

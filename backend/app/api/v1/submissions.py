@@ -48,6 +48,8 @@ def _build_entity_response(entity: SubmissionEntity, slot_map: dict) -> dict:
         "slot_id": entity.slot_id,
         "slot_title": entity.slot_title,
         "fulfillment_mode": entity.fulfillment_mode,
+        "fulfillment_modes": slot_bp.get("fulfillment_modes", ["UPLOAD"]),
+        "template_key": slot_bp.get("template_key"),
         "status": entity.status,
         "form_values": entity.form_values or {},
         "category": slot_bp.get("category"),
@@ -166,7 +168,7 @@ async def create_submission(
 
     # 2. Generate unique tracking code
     year = datetime.now(timezone.utc).year
-    rand_suffix = f"{random.randint(100, 999)}"
+    rand_suffix = f"{random.randint(100000, 999999)}-{uuid.uuid4().hex[:4].upper()}"
     tracking_code = f"SUB-{year}-{payload.pathway_code.replace('-', '')}-{rand_suffix}"
 
     # Merge device_family_name into regulatory_context

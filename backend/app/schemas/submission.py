@@ -103,6 +103,8 @@ class SubmissionEntityResponse(BaseModel):
     slot_id: str
     slot_title: str
     fulfillment_mode: str
+    fulfillment_modes: List[str] = Field(default_factory=lambda: ["UPLOAD"])
+    template_key: Optional[str] = None
     status: str
     form_values: Optional[Dict[str, Any]] = None
     category: Optional[str] = None
