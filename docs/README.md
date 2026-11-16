@@ -1,5 +1,10 @@
 # CDSCO Medical Device Submission Dossier Builder
-## Project Presentation and Requirements Suite
+## Documentation Suite & Master Architecture Index
+
+> [!IMPORTANT]
+> **Definitive Master Engineering & Onboarding Compendium:**  
+> For the complete end-to-end technical, regulatory, and architectural guide designed for new developers, incoming project leads, and technical auditors, read:  
+> [**MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md**](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md) (covers domain primers, 3-engine topology, database models, Engine 1 templates, Engine 2 assembly & 10MB downsampling loops, setup playbooks, and testing instructions).
 
 This documentation suite provides a business, user-centric, and design-focused presentation of the **CDSCO Medical Device Submission Dossier Builder**.
 

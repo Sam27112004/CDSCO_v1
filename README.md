@@ -2,21 +2,28 @@
 
 A high-assurance regulatory workspace for preparing, validating, and organizing complete CDSCO medical device applications and supporting technical dossiers (Device Master File, Plant Master File, Essential Principles) prior to submission on the CDSCO **SUGAM / MD-Portal** under the **Medical Device Rules (MDR) 2017**.
 
+> [!IMPORTANT]
+> **Master Project Handover & Complete Architecture Compendium:**  
+> If you are an incoming software engineer, technical lead, or regulatory auditor, start by reading the comprehensive master guide:  
+> [**docs/MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md**](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md)  
+> It contains the complete domain primer, 3-engine architecture, database schema, Engine 1 templates, Engine 2 assembly & 10MB downsampling loops, setup playbooks, and testing instructions.
+
 ---
 
-## Current Status: Phase 1 Complete (Platform Core, Ingestion & Workspace Shell)
+## Current Status: Phase 2 Active (Engine 1 Generation Complete, 181 Automated Tests Passing)
 
-All 7 core milestones of **Phase 1** are fully implemented, verified, and passing 144 automated tests:
-1. **Scaffolding & Database Tier (Task 1.1):** Async SQLAlchemy 2.0, Alembic migrations, PostgreSQL 15, and GIN indexes.
-2. **Statutory Slot Blueprints (Task 1.2):** Form MD-14 (Import, 36 slots) & Form MD-7 (Manufacturing, 48 slots) blueprints with dynamic DSL rules engine.
-3. **Storage Architecture (Task 1.3):** Abstract `StorageProvider` (Local disk & AWS S3/MinIO) with streaming SHA-256 cryptographic verification.
-4. **Evidence Ingestion Service (Task 1.4):** PyMuPDF (`fitz`) inspection, RFC 7233 byte-range streaming (`GET /api/v1/evidence/{id}/stream`), and automatic image (`.jpg`, `.png`, `.webp`) and Word (`.docx`) to PDF conversion (`DocumentConverter`).
-5. **Next.js 14 Frontend Workspace (Task 1.5):**
-   - **Portfolio Dashboard (`/`):** Submission tracking, readiness gauges, pathway filtering.
-   - **Setup Wizard (`/submissions/new`):** 3-step setup with smart statutory licensing constraints (CLA strictly Class C/D; SLA strictly Class A/B).
-   - **Split-Screen Workspace (`/submissions/[id]`):** 36-48 slot checklist tree, 8-point statutory guidance card, attached evidence management.
-   - **File Upload Dropzone:** Drag-and-drop upload with 10.0 MB CDSCO portal ceiling enforcement and live progress animation.
-   - **In-Browser PDF Viewer Modal:** Zero-dependency in-browser document verification via RFC 7233 byte-range streaming, SHA-256 hash copying, and fullscreen expansion.
+All milestones of **Phase 1** and **Phase 2 (Tasks 2.1 & 2.2)** are fully implemented, verified, and passing **181 automated tests**:
+1. **Phase 1 Platform Core & Ingestion Shell (Tasks 1.1 - 1.6):**
+   - Async SQLAlchemy 2.0, PostgreSQL 15 (port 5433), Alembic migrations, and GIN indexes.
+   - Statutory blueprints for Form MD-14 (Import, 36 slots) & Form MD-7 (Manufacturing, 48 slots).
+   - Pluggable `StorageProvider` (Local disk & AWS S3/MinIO) with streaming SHA-256 verification.
+   - PyMuPDF inspection, RFC 7233 byte-range streaming (`GET /api/v1/evidence/documents/{id}/stream`), and auto-conversion (`DocumentConverter`).
+   - Next.js 14 split-screen workspace, 10MB dropzone, in-browser PDF.js viewer modal, and CDSCO portal web form fields tab.
+2. **Phase 2 Document Generation & Dual Fulfillment (Tasks 2.1 & 2.2):**
+   - Seven statutory templates: Covering Letter, 15-clause Essential Principles (Appendix II), Declaration of Conformity, Non-Commercial Undertaking, Fifth Schedule Undertaking, TR-6 BharatKosh Fee Summary, and Power of Attorney Word pro-forma (`docxtpl` with 2.5" stamp-paper clearance).
+   - `GeneratorService` with context resolution and dual-engine fallback (WeasyPrint / PyMuPDF Story).
+   - `DynamicFormRenderer` component in Next.js with React Hook Form and Zod schemas.
+   - Dual Fulfillment Toggle (Option A: Upload File vs Option B: Generate Document) in `SlotActionArea.tsx`.
 
 ---
 
