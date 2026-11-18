@@ -696,7 +696,7 @@ The project follows a strict 3-Phase sequential workflow:
   - [x] `DynamicFormRenderer` component with React Hook Form & Zod schemas (Task 2.2.3)
   - [x] Dual Fulfillment Toggle (Option A: Upload vs Option B: Generate) in UI (Task 2.2.4)
 - [ ] **Task 2.3: Engine 2 Master Dossier Assembly & Bates Stamping (DMF & PMF)**
-  - [ ] Define Fourth Schedule statutory chapter sequence models (DMF Part III & PMF Part II) (Task 2.3.1)
+  - [x] Define Fourth Schedule statutory chapter sequence models (DMF Part III & PMF Part II) (Task 2.3.1)
   - [ ] Build `AssemblyService` using PyMuPDF (Two-pass page offsets, Cover Page, Dynamic TOC, sequential merge, continuous Bates stamping `{prefix}-{page:04d}`) (Task 2.3.2)
 - [ ] **Task 2.4: Strict 10MB Portal Threshold Downsampling Loop**
   - [ ] pikepdf lossless stream deflation and unreferenced object cleanup (Task 2.4.1)

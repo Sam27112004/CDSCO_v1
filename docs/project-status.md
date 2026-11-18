@@ -84,7 +84,7 @@
 - [x] **2.2.4:** Implement Dual Fulfillment Toggle (Option A: Upload vs Option B: Generate) in UI.
 
 ### Task 2.3: Engine 2 – Master Dossier Assembly & Bates Stamping (DMF & PMF)
-- [ ] **2.3.1:** Define Fourth Schedule statutory chapter sequence models (DMF Part III and PMF Part II).
+- [x] **2.3.1:** Define Fourth Schedule statutory chapter sequence models (DMF Part III and PMF Part II).
 - [ ] **2.3.2:** Build `AssemblyService` using PyMuPDF (`fitz`):
   - Calculate Two-Pass page offsets.
   - Compile Cover Page & dynamic Table of Contents.
