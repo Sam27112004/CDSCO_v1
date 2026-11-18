@@ -707,11 +707,8 @@ The project follows a strict 3-Phase sequential workflow:
   - [ ] Build `POST /api/v1/submissions/{id}/dossiers/{type}/assemble` (returns 202 Accepted `{ job_id }`) (Task 2.5.2)
   - [ ] Build `GET /api/v1/jobs/{job_id}` polling endpoint for progress & compression stats (Task 2.5.3)
   - [ ] Build Assembly Center UI view in Next.js (chapter tree, Bates config, 10MB threshold gauge) (Task 2.5.4)
-- [ ] **Task 2.6: Comprehensive UI/UX Overhaul & Workspace Rework**
-  - [ ] Conduct holistic UI/UX review of all workspace views (Task 2.6.1)
-  - [ ] Refine visual hierarchy, typography, form control states, and responsive spacing across Next.js components (Task 2.6.2)
-  - [ ] Enhance interactive responsiveness, error boundary handling, and toast notifications (Task 2.6.3)
-  - [ ] Streamline navigation and layout transitions between checklist tree, dossier assembly center, and portal specification tabs (Task 2.6.4)
+- [ ] **Task 2.6: UI/UX Rework**
+  - Scope and detailed sub-tasks to be defined and discussed upon reaching Task 2.6.
 
 ### Phase 3: Regulatory Intelligence, SUGAM Co-Pilot & Production Hardening - SCHEDULED
 - [ ] **Task 3.0:** Multi-Pathway Blueprints (Form MD-3, MD-4, MD-8, MD-12, MD-16, IVDs)
