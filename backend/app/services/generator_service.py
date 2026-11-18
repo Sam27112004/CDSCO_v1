@@ -37,6 +37,7 @@ TEMPLATE_MAP: Dict[str, str] = {
     "fifth_schedule_undertaking": "fifth_schedule_undertaking.html",
     "tr6_fee_challan_summary": "tr6_fee_challan_summary.html",
     "power_of_attorney_proforma": "power_of_attorney_proforma.docx",
+    "dossier_cover_toc": "dossier_cover_toc.html",
 }
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

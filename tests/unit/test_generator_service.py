@@ -71,8 +71,8 @@ def _sample_context() -> dict:
 
 
 def test_generator_service_template_catalog():
-    """Verifies all 7 statutory templates are mapped and present in TEMPLATE_MAP."""
-    assert len(TEMPLATE_MAP) == 7
+    """Verifies all statutory templates are mapped and present in TEMPLATE_MAP."""
+    assert len(TEMPLATE_MAP) == 8
     expected_keys = [
         "covering_letter",
         "essential_principles",
@@ -81,6 +81,7 @@ def test_generator_service_template_catalog():
         "fifth_schedule_undertaking",
         "tr6_fee_challan_summary",
         "power_of_attorney_proforma",
+        "dossier_cover_toc",
     ]
     for key in expected_keys:
         assert key in TEMPLATE_MAP

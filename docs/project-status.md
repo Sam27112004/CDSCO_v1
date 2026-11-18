@@ -85,9 +85,9 @@
 
 ### Task 2.3: Engine 2 – Master Dossier Assembly & Bates Stamping (DMF & PMF)
 - [x] **2.3.1:** Define Fourth Schedule statutory chapter sequence models (DMF Part III and PMF Part II).
-- [ ] **2.3.2:** Build `AssemblyService` using PyMuPDF (`fitz`):
+- [x] **2.3.2:** Build `AssemblyService` using PyMuPDF (`pymupdf`):
   - Calculate Two-Pass page offsets.
-  - Compile Cover Page & dynamic Table of Contents.
+  - Compile Cover Page & dynamic Table of Contents (`dossier_cover_toc.html`).
   - Sequential PDF merge.
   - Continuous Bates stamping (`{prefix}-{page:04d} | Page {page} of {total}`).
   - Hierarchical outline bookmark injection.

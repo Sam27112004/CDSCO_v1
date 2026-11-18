@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ context.dossier_title | default('CDSCO Technical Master Dossier') }}</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 14mm 15mm 14mm 15mm;
+      @bottom-center {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: "Liberation Sans", Arial, Helvetica, sans-serif;
+        font-size: 8pt;
+        color: #4a5568;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Liberation Sans", Arial, Helvetica, sans-serif;
+      font-size: 9pt;
+      line-height: 1.35;
+      color: #1a202c;
+      margin: 0;
+      padding: 0;
+    }
+
+    .page-break {
+      page-break-after: always;
+      break-after: page;
+    }
+
+    /* Cover Page Styling */
+    .cover-container {
+      padding: 0;
+    }
+
+    .cover-national-header {
+      text-align: center;
+      border-bottom: 2px solid #1e3a8a;
+      padding-bottom: 6pt;
+      margin-bottom: 10pt;
+    }
+
+    .national-emblem-text {
+      font-size: 10pt;
+      font-weight: 700;
+      letter-spacing: 1.2pt;
+      color: #1e3a8a;
+      text-transform: uppercase;
+      margin-bottom: 2pt;
+    }
+
+    .cdsco-dept-text {
+      font-size: 12pt;
+      font-weight: 800;
+      letter-spacing: 0.5pt;
+      color: #0f172a;
+      text-transform: uppercase;
+      margin-bottom: 2pt;
+    }
+
+    .ministry-text {
+      font-size: 8pt;
+      color: #475569;
+      font-style: italic;
+    }
+
+    .dossier-title-box {
+      text-align: center;
+      background-color: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 4pt;
+      padding: 8pt 10pt;
+      margin-bottom: 10pt;
+    }
+
+    .dossier-main-title {
+      font-size: 14pt;
+      font-weight: 800;
+      color: #1e3a8a;
+      letter-spacing: 0.5pt;
+      text-transform: uppercase;
+      margin: 0 0 2pt 0;
+    }
+
+    .dossier-sub-title {
+      font-size: 9.5pt;
+      font-weight: 700;
+      color: #334155;
+      text-transform: uppercase;
+      margin: 0 0 2pt 0;
+    }
+
+    .dossier-statutory-citation {
+      font-size: 8pt;
+      color: #64748b;
+      margin: 0;
+    }
+
+    .metadata-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10pt;
+      font-size: 8.5pt;
+    }
+
+    .metadata-table td {
+      padding: 3.5pt 6pt;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+
+    .metadata-table .label-col {
+      width: 32%;
+      background-color: #f1f5f9;
+      font-weight: 700;
+      color: #334155;
+      text-transform: uppercase;
+      font-size: 7.5pt;
+      letter-spacing: 0.2pt;
+    }
+
+    .metadata-table .value-col {
+      color: #0f172a;
+    }
+
+    .legal-declaration-box {
+      border-left: 3px solid #3b82f6;
+      background-color: #f8fafc;
+      padding: 5pt 8pt;
+      font-size: 7.5pt;
+      color: #334155;
+      line-height: 1.3;
+      margin-bottom: 12pt;
+    }
+
+    .cover-signatory-grid {
+      display: table;
+      width: 100%;
+      margin-top: 12pt;
+    }
+
+    .signatory-cell {
+      display: table-cell;
+      width: 50%;
+      vertical-align: top;
+    }
+
+    .sign-line {
+      border-top: 1px solid #0f172a;
+      width: 80%;
+      padding-top: 3pt;
+      font-size: 8pt;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    /* Table of Contents Styling */
+    .toc-header-box {
+      border-bottom: 2px solid #1e3a8a;
+      padding-bottom: 8pt;
+      margin-bottom: 14pt;
+    }
+
+    .toc-title {
+      font-size: 14pt;
+      font-weight: 800;
+      color: #1e3a8a;
+      text-transform: uppercase;
+      letter-spacing: 0.5pt;
+      margin: 0 0 2pt 0;
+    }
+
+    .toc-subtitle {
+      font-size: 8.5pt;
+      color: #64748b;
+      margin: 0;
+    }
+
+    .toc-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.5pt;
+    }
+
+    .toc-table th {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      font-size: 8pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3pt;
+      padding: 6pt 8pt;
+      border: 1px solid #1e3a8a;
+      text-align: left;
+    }
+
+    .toc-table th.center, .toc-table td.center {
+      text-align: center;
+    }
+
+    .toc-table th.right, .toc-table td.right {
+      text-align: right;
+    }
+
+    .toc-table td {
+      padding: 5pt 8pt;
+      border: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+
+    .toc-table tr.chapter-root {
+      background-color: #f8fafc;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .toc-table tr.chapter-sub {
+      color: #334155;
+    }
+
+    .toc-sub-indent {
+      padding-left: 14pt !important;
+    }
+
+    .bates-badge {
+      font-family: "Courier New", Courier, monospace;
+      font-weight: 700;
+      font-size: 8pt;
+      color: #1e3a8a;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 1: STATUTORY COVER PAGE                                          -->
+  <!-- ===================================================================== -->
+  <div class="cover-container page-break">
+    <div class="cover-national-header">
+      <div class="national-emblem-text">Government of India</div>
+      <div class="cdsco-dept-text">Central Drugs Standard Control Organization</div>
+      <div class="ministry-text">Directorate General of Health Services | Ministry of Health and Family Welfare</div>
+    </div>
+
+    <div class="dossier-title-box">
+      <h1 class="dossier-main-title">{{ context.dossier_title | default('Device Master File (DMF)') }}</h1>
+      <h2 class="dossier-sub-title">Technical Dossier Compilation</h2>
+      <p class="dossier-statutory-citation">Prepared under the Medical Devices Rules, 2017 &bull; {{ context.statutory_schedule | default('Fourth Schedule Part III') }}</p>
+    </div>
+
+    <table class="metadata-table">
+      <tbody>
+        <tr>
+          <td class="label-col">Application Tracking Code</td>
+          <td class="value-col"><strong>{{ context.submission.tracking_code | default('SUB-2026-N/A') }}</strong></td>
+        </tr>
+        <tr>
+          <td class="label-col">Statutory Application Form</td>
+          <td class="value-col">{{ context.pathway_code | default('Form MD-14') }} &ndash; {{ context.pathway_title | default('Commercial Application') }}</td>
+        </tr>
+        <tr>
+          <td class="label-col">Medical Device Name</td>
+          <td class="value-col"><strong>{{ context.device.brand_name | default(context.device.generic_name | default('Medical Device')) }}</strong> (Generic: {{ context.device.generic_name | default('N/A') }})</td>
+        </tr>
+        <tr>
+          <td class="label-col">Risk Classification</td>
+          <td class="value-col">{{ context.submission.risk_class | default('Class C') }} (Under First Schedule Parameters)</td>
+        </tr>
+        <tr>
+          <td class="label-col">Legal Manufacturer</td>
+          <td class="value-col">
+            {{ context.manufacturer.name | default('Legal Manufacturer') }}<br />
+            <span style="font-size: 8pt; color: #64748b;">{{ context.manufacturer.address | default('Manufacturing Site Address') }}{% if context.manufacturer.country %}, {{ context.manufacturer.country }}{% endif %}</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="label-col">Authorized Indian Agent</td>
+          <td class="value-col">
+            {{ context.applicant.name | default('Authorized Indian Agent') }}<br />
+            <span style="font-size: 8pt; color: #64748b;">{{ context.applicant.address | default('Registered Address') }}</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="label-col">Manufacturing Site</td>
+          <td class="value-col">{{ context.site.name | default(context.manufacturer.name) }} &ndash; {{ context.site.address | default(context.manufacturer.address) }}</td>
+        </tr>
+        <tr>
+          <td class="label-col">Continuous Bates Numbering</td>
+          <td class="value-col"><span class="bates-badge">{{ context.bates_prefix }}-0001</span> to <span class="bates-badge">{{ context.bates_prefix }}-{{ "%04d"|format(context.total_pages) }}</span> (Total Pages: {{ context.total_pages }})</td>
+        </tr>
+        <tr>
+          <td class="label-col">Compilation Timestamp</td>
+          <td class="value-col">{{ context.assembly_date | default('Current Regulatory Filing Date') }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="legal-declaration-box">
+      <strong>Statutory Regulatory Affirmation:</strong>
+      This master technical dossier has been assembled in strict compliance with the Fourth Schedule of the Medical Devices Rules, 2017. All contained engineering specifications, risk management files (ISO 14971), biocompatibility evaluations (ISO 10993), clinical evidence reports, and process validations reflect true and verified legal records.
+    </div>
+
+    <div class="cover-signatory-grid">
+      <div class="signatory-cell">
+        <div class="sign-line">
+          Authorized Regulatory Signatory<br />
+          <span style="font-size: 7.5pt; font-weight: normal; color: #475569;">
+            {{ context.signatory_name | default('Authorized Signatory') }}<br />
+            {{ context.signatory_designation | default('Regulatory Affairs Lead') }}
+          </span>
+        </div>
+      </div>
+      <div class="signatory-cell" style="text-align: right;">
+        <div style="display: inline-block; text-align: left;" class="sign-line">
+          Corporate & Regulatory Seal<br />
+          <span style="font-size: 7.5pt; font-weight: normal; color: #475569;">
+            {{ context.applicant.name | default('Authorized Entity') }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 2: TABLE OF CONTENTS                                             -->
+  <!-- ===================================================================== -->
+  <div class="cover-container">
+    <div class="toc-header-box">
+      <h2 class="toc-title">Table of Contents</h2>
+      <p class="toc-subtitle">Master Dossier Continuous Running Pagination: <span class="bates-badge">{{ context.bates_prefix }}-0001</span> through <span class="bates-badge">{{ context.bates_prefix }}-{{ "%04d"|format(context.total_pages) }}</span></p>
+    </div>
+
+    <table class="toc-table">
+      <thead>
+        <tr>
+          <th style="width: 12%;" class="center">Chapter</th>
+          <th style="width: 58%;">Statutory Chapter Title & Legal Citation</th>
+          <th style="width: 14%;" class="center">Start Page</th>
+          <th style="width: 16%;" class="right">Bates ID</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="chapter-root">
+          <td class="center">&mdash;</td>
+          <td>Dossier Cover Page & Metadata Summary</td>
+          <td class="center">Page 1</td>
+          <td class="right"><span class="bates-badge">{{ context.bates_prefix }}-0001</span></td>
+        </tr>
+        <tr class="chapter-root">
+          <td class="center">&mdash;</td>
+          <td>Table of Contents & Pagination Index</td>
+          <td class="center">Page 2</td>
+          <td class="right"><span class="bates-badge">{{ context.bates_prefix }}-0002</span></td>
+        </tr>
+
+        {% for entry in context.toc_entries %}
+        <tr class="{% if entry.level == 1 %}chapter-root{% else %}chapter-sub{% endif %}">
+          <td class="center">{{ entry.chapter_number }}</td>
+          <td class="{% if entry.level == 2 %}toc-sub-indent{% endif %}">
+            {{ entry.title }}
+            {% if entry.statutory_citation %}
+              <div style="font-size: 7.5pt; font-weight: normal; color: #64748b;">{{ entry.statutory_citation }}</div>
+            {% endif %}
+          </td>
+          <td class="center">Page {{ entry.start_page }}</td>
+          <td class="right"><span class="bates-badge">{{ context.bates_prefix }}-{{ "%04d"|format(entry.start_page) }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</body>
+</html>

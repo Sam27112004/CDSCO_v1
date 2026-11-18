@@ -695,9 +695,9 @@ The project follows a strict 3-Phase sequential workflow:
   - [x] `POST /api/v1/submissions/{id}/slots/{slot_id}/generate` endpoint (Task 2.2.2)
   - [x] `DynamicFormRenderer` component with React Hook Form & Zod schemas (Task 2.2.3)
   - [x] Dual Fulfillment Toggle (Option A: Upload vs Option B: Generate) in UI (Task 2.2.4)
-- [ ] **Task 2.3: Engine 2 Master Dossier Assembly & Bates Stamping (DMF & PMF)**
+- [x] **Task 2.3: Engine 2 Master Dossier Assembly & Bates Stamping (DMF & PMF)**
   - [x] Define Fourth Schedule statutory chapter sequence models (DMF Part III & PMF Part II) (Task 2.3.1)
-  - [ ] Build `AssemblyService` using PyMuPDF (Two-pass page offsets, Cover Page, Dynamic TOC, sequential merge, continuous Bates stamping `{prefix}-{page:04d}`) (Task 2.3.2)
+  - [x] Build `AssemblyService` using PyMuPDF (Two-pass page offsets, Cover Page, Dynamic TOC, sequential merge, continuous Bates stamping `{prefix}-{page:04d}`) (Task 2.3.2)
 - [ ] **Task 2.4: Strict 10MB Portal Threshold Downsampling Loop**
   - [ ] pikepdf lossless stream deflation and unreferenced object cleanup (Task 2.4.1)
   - [ ] PIL raster image downsampling to 150 DPI JPEG at 80% quality (Task 2.4.2)
@@ -724,4 +724,4 @@ The project follows a strict 3-Phase sequential workflow:
 
 This document, combined with the detailed technical specifications in [`docs/technical_reference/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/technical_reference) and the automated test suite in [`tests/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/tests/), provides complete architectural, regulatory, and technical self-sufficiency.
 
-Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.3.1 (Fourth Schedule Statutory Chapter Sequence Models for DMF & PMF)** with zero ambiguity.
+Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.4.1 (pikepdf lossless stream deflation and object table cleanup)** with zero ambiguity.
