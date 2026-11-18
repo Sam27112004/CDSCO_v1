@@ -103,6 +103,12 @@
 - [ ] **2.5.3:** Build `GET /api/v1/jobs/{job_id}` endpoint for polling assembly status and compression stats.
 - [ ] **2.5.4:** Build Assembly Center view in Next.js with chapter tree, Bates configuration, and 10MB Threshold Gauge.
 
+### Task 2.6: Comprehensive UI/UX Overhaul & Workspace Rework
+- [ ] **2.6.1:** Conduct holistic UI/UX review of all workspace views (Portfolio Dashboard, Setup Wizard, Split-Screen Workspace, Slot Action Area, and CDSCO Portal Fields Tab).
+- [ ] **2.6.2:** Refine visual hierarchy, typography, form control states, and responsive spacing across Next.js components.
+- [ ] **2.6.3:** Enhance interactive responsiveness, error boundary handling, and feedback/toast notifications.
+- [ ] **2.6.4:** Streamline navigation and layout transitions between checklist tree, dossier assembly center, and portal specification tabs.
+
 ---
 
 ## Phase 3: Regulatory Intelligence, SUGAM Co-Pilot & Production
