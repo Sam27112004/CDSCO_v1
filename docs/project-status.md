@@ -94,7 +94,7 @@
 
 ### Task 2.4: Engine 2 – Strict 10MB Portal Threshold Downsampling Loop
 - [x] **2.4.1:** Implement pikepdf lossless stream deflation and object table cleanup.
-- [ ] **2.4.2:** Implement PIL raster image downsampling to 150 DPI JPEG (80% quality).
+- [x] **2.4.2:** Implement PIL raster image downsampling to 150 DPI JPEG (80% quality).
 - [ ] **2.4.3:** Implement Tier 3 Split Strategy (Core Dossier $\le 5\text{MB}$ + discrete Annexures $\le 10\text{MB}$).
 
 ### Task 2.5: Assembly Console UI & Asynchronous Job Status

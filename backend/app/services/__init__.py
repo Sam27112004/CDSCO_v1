@@ -49,6 +49,8 @@ from app.services.pdf_compressor import (
     CorruptedPdfError,
     CDSCO_PORTAL_MAX_BYTES,
     TARGET_CORE_DOSSIER_MAX_BYTES,
+    DEFAULT_RASTER_TARGET_DPI,
+    DEFAULT_RASTER_JPEG_QUALITY,
 )
 
 __all__ = [
@@ -91,6 +93,8 @@ __all__ = [
     "CorruptedPdfError",
     "CDSCO_PORTAL_MAX_BYTES",
     "TARGET_CORE_DOSSIER_MAX_BYTES",
+    "DEFAULT_RASTER_TARGET_DPI",
+    "DEFAULT_RASTER_JPEG_QUALITY",
 ]
 
 
