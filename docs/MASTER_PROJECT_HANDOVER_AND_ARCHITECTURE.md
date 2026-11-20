@@ -699,7 +699,7 @@ The project follows a strict 3-Phase sequential workflow:
   - [x] Define Fourth Schedule statutory chapter sequence models (DMF Part III & PMF Part II) (Task 2.3.1)
   - [x] Build `AssemblyService` using PyMuPDF (Two-pass page offsets, Cover Page, Dynamic TOC, sequential merge, continuous Bates stamping `{prefix}-{page:04d}`) (Task 2.3.2)
 - [ ] **Task 2.4: Strict 10MB Portal Threshold Downsampling Loop**
-  - [ ] pikepdf lossless stream deflation and unreferenced object cleanup (Task 2.4.1)
+  - [x] pikepdf lossless stream deflation and unreferenced object cleanup (Task 2.4.1)
   - [ ] PIL raster image downsampling to 150 DPI JPEG at 80% quality (Task 2.4.2)
   - [ ] Tier 3 Statutory Split Strategy (Core Technical Dossier $\le 5\text{MB}$ + discrete Annexures $\le 10\text{MB}$) (Task 2.4.3)
 - [ ] **Task 2.5: Assembly Console UI & Asynchronous Job Status**
@@ -724,4 +724,4 @@ The project follows a strict 3-Phase sequential workflow:
 
 This document, combined with the detailed technical specifications in [`docs/technical_reference/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/technical_reference) and the automated test suite in [`tests/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/tests/), provides complete architectural, regulatory, and technical self-sufficiency.
 
-Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.4.1 (pikepdf lossless stream deflation and object table cleanup)** with zero ambiguity.
+Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.4.2 (PIL raster image downsampling to 150 DPI JPEG at 80% quality)** with zero ambiguity.

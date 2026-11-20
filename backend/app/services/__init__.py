@@ -40,6 +40,16 @@ from app.services.generator_service import (
     CompilationError,
     TEMPLATE_MAP,
 )
+from app.services.pdf_compressor import (
+    PdfCompressor,
+    pdf_compressor,
+    CompressionResult,
+    CompressionTier,
+    CompressionError,
+    CorruptedPdfError,
+    CDSCO_PORTAL_MAX_BYTES,
+    TARGET_CORE_DOSSIER_MAX_BYTES,
+)
 
 __all__ = [
     "DefinitionService",
@@ -73,6 +83,14 @@ __all__ = [
     "ContextResolutionError",
     "CompilationError",
     "TEMPLATE_MAP",
+    "PdfCompressor",
+    "pdf_compressor",
+    "CompressionResult",
+    "CompressionTier",
+    "CompressionError",
+    "CorruptedPdfError",
+    "CDSCO_PORTAL_MAX_BYTES",
+    "TARGET_CORE_DOSSIER_MAX_BYTES",
 ]
 
 

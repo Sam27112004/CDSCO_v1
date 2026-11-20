@@ -35,6 +35,7 @@ from app.services.generator_service import (
     TEMPLATES_DIR,
 )
 from app.services.storage import StorageProvider, calculate_sha256, get_storage_provider
+from app.services.pdf_compressor import pdf_compressor, CompressionTier
 
 
 class AssemblyError(Exception):
@@ -83,6 +84,9 @@ class AssemblyResult:
     toc_entries: List[Dict[str, Any]]
     chapters_included: List[str]
     engine_used: str = "pymupdf_assembly"
+    compression_tier: CompressionTier = CompressionTier.TIER_0_RAW
+    is_under_threshold: bool = True
+    bytes_saved: int = 0
     generated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -256,6 +260,7 @@ class AssemblyService:
         chapter_payloads: List[ChapterAssemblyPayload],
         bates_prefix: Optional[str] = None,
         include_cover_toc: bool = True,
+        optimize_portal_threshold: bool = True,
     ) -> AssemblyResult:
         """Pass 2: Assembles a master dossier from pre-loaded chapter payload streams."""
         prefix = bates_prefix or (
@@ -348,6 +353,18 @@ class AssemblyService:
         final_total_pages = len(master_doc)
         master_doc.close()
 
+        # 6. Apply Strict 10MB Portal Threshold Optimization (Task 2.4)
+        compression_tier = CompressionTier.TIER_0_RAW
+        bytes_saved = 0
+        is_under_threshold = True
+
+        if optimize_portal_threshold:
+            comp_result = pdf_compressor.optimize_for_portal(pdf_bytes)
+            pdf_bytes = comp_result.pdf_bytes
+            compression_tier = comp_result.tier_applied
+            bytes_saved = comp_result.bytes_saved
+            is_under_threshold = comp_result.is_under_threshold
+
         sha256_hash = calculate_sha256(pdf_bytes)
         bates_start = f"{prefix}-0001"
         bates_end = f"{prefix}-{final_total_pages:04d}"
@@ -366,6 +383,9 @@ class AssemblyService:
             pdf_bytes=pdf_bytes,
             toc_entries=toc_entries,
             chapters_included=chapters_included,
+            compression_tier=compression_tier,
+            is_under_threshold=is_under_threshold,
+            bytes_saved=bytes_saved,
         )
 
     async def assemble_submission_dossier(
@@ -375,6 +395,7 @@ class AssemblyService:
         dossier_type: DossierType,
         bates_prefix: Optional[str] = None,
         include_cover_toc: bool = True,
+        optimize_portal_threshold: bool = True,
     ) -> AssemblyResult:
         """Assembles a complete Fourth Schedule technical dossier directly from an active database submission."""
         # 1. Fetch Submission with Profiles, Entities, and Evidence Links
@@ -470,6 +491,7 @@ class AssemblyService:
             chapter_payloads=chapter_payloads,
             bates_prefix=bates_prefix,
             include_cover_toc=include_cover_toc,
+            optimize_portal_threshold=optimize_portal_threshold,
         )
 
 
