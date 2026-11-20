@@ -53,6 +53,15 @@ from app.services.pdf_compressor import (
     DEFAULT_RASTER_JPEG_QUALITY,
 )
 
+from app.services.assembly_service import (
+    AssemblyService,
+    assembly_service,
+    AssemblyResult,
+    DossierPart,
+    ChapterAssemblyPayload,
+    AssemblyError,
+)
+
 __all__ = [
     "DefinitionService",
     "definition_service",
@@ -95,6 +104,12 @@ __all__ = [
     "TARGET_CORE_DOSSIER_MAX_BYTES",
     "DEFAULT_RASTER_TARGET_DPI",
     "DEFAULT_RASTER_JPEG_QUALITY",
+    "AssemblyService",
+    "assembly_service",
+    "AssemblyResult",
+    "DossierPart",
+    "ChapterAssemblyPayload",
+    "AssemblyError",
 ]
 
 

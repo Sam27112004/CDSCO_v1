@@ -14,8 +14,10 @@ from app.services.assembly_service import (
     assembly_service,
     ChapterAssemblyPayload,
     AssemblyResult,
+    DossierPart,
     NoEvidenceFoundError,
 )
+from app.services.pdf_compressor import CompressionTier, CDSCO_PORTAL_MAX_BYTES
 
 
 def _create_sample_pdf(num_pages: int, title_text: str) -> bytes:
@@ -273,3 +275,148 @@ def test_assemble_empty_payloads_raises_error():
             chapter_payloads=[],
         )
     assert "No satisfied chapters" in str(exc_info.value)
+
+
+def test_assemble_split_dossier_tier_3_separation():
+    """Verifies Tier 3 Split Strategy separates Core Technical Dossier and discrete Annexures."""
+    spec_1 = dossier_manifest_service.get_chapter_by_code("DMF_1_0")
+    spec_2 = dossier_manifest_service.get_chapter_by_code("DMF_2_0")
+    spec_6 = dossier_manifest_service.get_chapter_by_code("DMF_6_1")
+
+    pdf_ch1 = _create_sample_pdf(2, "Chapter 1.0 Executive Summary")
+    pdf_ch2 = _create_sample_pdf(3, "Chapter 2.0 Product Specifications")
+    pdf_ch6 = _create_sample_pdf(4, "Chapter 6.1 Biocompatibility Testing")
+
+    payloads = [
+        ChapterAssemblyPayload(
+            spec=spec_1,
+            document_titles=["Device Executive Summary.pdf"],
+            document_streams=[pdf_ch1],
+            page_count=2,
+        ),
+        ChapterAssemblyPayload(
+            spec=spec_2,
+            document_titles=["Technical Specs.pdf"],
+            document_streams=[pdf_ch2],
+            page_count=3,
+        ),
+        ChapterAssemblyPayload(
+            spec=spec_6,
+            document_titles=["ISO 10993 Cytotoxicity Assay.pdf"],
+            document_streams=[pdf_ch6],
+            page_count=4,
+        ),
+    ]
+
+    context = {
+        "submission": {"tracking_code": "SUB-2026-MD14-00888", "risk_class": "CLASS_C"},
+        "pathway_code": "MD-14",
+        "pathway_title": "Commercial Import Licence",
+        "device": {"brand_name": "ApexHeart Valve", "generic_name": "Prosthetic Valve"},
+        "applicant": {"name": "MedLife India Ltd", "address": "New Delhi"},
+        "manufacturer": {"name": "BioValve AG", "address": "Zurich, Switzerland"},
+        "site": {"name": "BioValve AG Plant", "address": "Zurich"},
+    }
+
+    # Execute Tier 3 split assembly
+    result = assembly_service.assemble_from_payloads(
+        dossier_type=DossierType.DMF,
+        context=context,
+        chapter_payloads=payloads,
+        bates_prefix="DMF",
+        include_cover_toc=True,
+        force_split=True,
+    )
+
+    assert isinstance(result, AssemblyResult)
+    assert result.is_split is True
+    assert result.compression_tier == CompressionTier.TIER_3_STATUTORY_SPLIT
+    assert result.is_under_threshold is True
+    assert len(result.parts) == 2  # 1 Core + 1 Discrete Annexure (6.1)
+
+    # Core: 2 front-matter pages (Cover + TOC) + 2 pages Ch1 + 3 pages Ch2 = 7 pages
+    core_part = result.parts[0]
+    assert core_part.is_core is True
+    assert core_part.part_name == "Core Technical Dossier"
+    assert core_part.filename == "Master_DMF_Core.pdf"
+    assert core_part.total_pages == 7
+    assert core_part.bates_start == "DMF-0001"
+    assert core_part.bates_end == "DMF-0007"
+    assert core_part.chapters_included == ["DMF_1_0", "DMF_2_0"]
+
+    # Discrete Annexure: 4 pages (Chapter 6.1)
+    # Global continuous pages: starts at page 8 (DMF-0008), ends at page 11 (DMF-0011)
+    annex_part = result.parts[1]
+    assert annex_part.is_core is False
+    assert "Annexure 6.1" in annex_part.part_name
+    assert "Annexure_6_1" in annex_part.filename
+    assert annex_part.total_pages == 4
+    assert annex_part.bates_start == "DMF-0008"
+    assert annex_part.bates_end == "DMF-0011"
+    assert annex_part.chapters_included == ["DMF_6_1"]
+
+    # Global total pages across all files
+    assert result.total_pages == 11
+    assert result.bates_start == "DMF-0001"
+    assert result.bates_end == "DMF-0011"
+
+    # --- Verify Core Document Content & Bookmarks ---
+    with pymupdf.open(stream=core_part.pdf_bytes, filetype="pdf") as core_doc:
+        assert len(core_doc) == 7
+        cover_text = core_doc[0].get_text()
+        assert "Multi-Part Technical Submission" in cover_text or "Multi-Part Filing" in cover_text
+
+        toc_text = core_doc[1].get_text()
+        assert "Table of Contents" in toc_text or "TABLE OF CONTENTS" in toc_text
+        assert "Annexure 6.1" in toc_text
+
+        # Core last page Bates footer
+        last_core_text = core_doc[6].get_text()
+        assert "DMF-0007 | Page 7 of 11 (Core Dossier)" in last_core_text
+
+    # --- Verify Annexure Document Continuous Stamping ---
+    with pymupdf.open(stream=annex_part.pdf_bytes, filetype="pdf") as annex_doc:
+        assert len(annex_doc) == 4
+        # First page of annexure is global page 8
+        first_annex_text = annex_doc[0].get_text()
+        assert "DMF-0008 | Page 8 of 11 (Annexure 6.1)" in first_annex_text
+        assert "Annexure 6.1" in first_annex_text
+
+        # Last page of annexure is global page 11
+        last_annex_text = annex_doc[3].get_text()
+        assert "DMF-0011 | Page 11 of 11 (Annexure 6.1)" in last_annex_text
+
+
+def test_assemble_split_pmf_dossier():
+    """Verifies Tier 3 Split Strategy on Plant Master File (PMF)."""
+    spec_pmf1 = dossier_manifest_service.get_chapter_by_code("PMF_1_0")
+    spec_pmf5 = dossier_manifest_service.get_chapter_by_code("PMF_4_1")
+
+    pdf_p1 = _create_sample_pdf(3, "Plant Overview")
+    pdf_p5 = _create_sample_pdf(5, "Cleanroom Blueprints")
+
+    payloads = [
+        ChapterAssemblyPayload(spec=spec_pmf1, document_streams=[pdf_p1], page_count=3),
+        ChapterAssemblyPayload(spec=spec_pmf5, document_streams=[pdf_p5], page_count=5),
+    ]
+
+    context = {
+        "submission": {"tracking_code": "SUB-2026-MD7-00333"},
+        "pathway_code": "MD-7",
+        "applicant": {"name": "Test Plant India"},
+        "manufacturer": {"name": "Test Plant India"},
+    }
+
+    result = assembly_service.assemble_split_dossier(
+        dossier_type=DossierType.PMF,
+        context=context,
+        chapter_payloads=payloads,
+        bates_prefix="PMF",
+    )
+
+    assert result.is_split is True
+    assert len(result.parts) == 2
+    assert result.parts[0].filename == "Master_PMF_Core.pdf"
+    assert "PMF" in result.parts[0].bates_start
+    assert all(p.is_under_threshold for p in result.parts)
+

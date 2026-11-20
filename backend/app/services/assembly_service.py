@@ -35,7 +35,12 @@ from app.services.generator_service import (
     TEMPLATES_DIR,
 )
 from app.services.storage import StorageProvider, calculate_sha256, get_storage_provider
-from app.services.pdf_compressor import pdf_compressor, CompressionTier
+from app.services.pdf_compressor import (
+    pdf_compressor,
+    CompressionTier,
+    TARGET_CORE_DOSSIER_MAX_BYTES,
+    CDSCO_PORTAL_MAX_BYTES,
+)
 
 
 class AssemblyError(Exception):
@@ -68,6 +73,23 @@ class ChapterAssemblyPayload:
 
 
 @dataclass
+class DossierPart:
+    """Represents an individual physical PDF file of an assembled dossier."""
+
+    part_name: str
+    filename: str
+    file_size_bytes: int
+    sha256_hash: str
+    pdf_bytes: bytes = field(repr=False)
+    total_pages: int
+    bates_start: str
+    bates_end: str
+    chapters_included: List[str]
+    is_core: bool = False
+    is_under_threshold: bool = True
+
+
+@dataclass
 class AssemblyResult:
     """Structured result returned by Engine 2 Master Dossier Assembly."""
 
@@ -87,6 +109,8 @@ class AssemblyResult:
     compression_tier: CompressionTier = CompressionTier.TIER_0_RAW
     is_under_threshold: bool = True
     bytes_saved: int = 0
+    is_split: bool = False
+    parts: List[DossierPart] = field(default_factory=list)
     generated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -177,6 +201,13 @@ class AssemblyService:
         )
 
         render_context = dict(context)
+        # Ensure safe defaults for nested dictionaries
+        render_context.setdefault("device", {})
+        render_context.setdefault("applicant", {})
+        render_context.setdefault("manufacturer", {})
+        render_context.setdefault("site", {})
+        render_context.setdefault("submission", {})
+
         render_context.update({
             "dossier_title": dossier_title,
             "statutory_schedule": statutory_schedule,
@@ -261,6 +292,7 @@ class AssemblyService:
         bates_prefix: Optional[str] = None,
         include_cover_toc: bool = True,
         optimize_portal_threshold: bool = True,
+        force_split: bool = False,
     ) -> AssemblyResult:
         """Pass 2: Assembles a master dossier from pre-loaded chapter payload streams."""
         prefix = bates_prefix or (
@@ -365,10 +397,40 @@ class AssemblyService:
             bytes_saved = comp_result.bytes_saved
             is_under_threshold = comp_result.is_under_threshold
 
+            # Gate 3 (Tier 3): If still exceeding 10.0 MB after Tier 2, or if force_split requested
+            if not is_under_threshold or force_split:
+                return self.assemble_split_dossier(
+                    dossier_type=dossier_type,
+                    context=context,
+                    chapter_payloads=chapter_payloads,
+                    bates_prefix=bates_prefix,
+                )
+        elif force_split:
+            return self.assemble_split_dossier(
+                dossier_type=dossier_type,
+                context=context,
+                chapter_payloads=chapter_payloads,
+                bates_prefix=bates_prefix,
+            )
+
         sha256_hash = calculate_sha256(pdf_bytes)
         bates_start = f"{prefix}-0001"
         bates_end = f"{prefix}-{final_total_pages:04d}"
         chapters_included = [ch.spec.code for ch in active_chapters]
+
+        single_part = DossierPart(
+            part_name=dossier_title,
+            filename=f"Master_{dossier_type.value}.pdf",
+            file_size_bytes=len(pdf_bytes),
+            sha256_hash=sha256_hash,
+            pdf_bytes=pdf_bytes,
+            total_pages=final_total_pages,
+            bates_start=bates_start,
+            bates_end=bates_end,
+            chapters_included=chapters_included,
+            is_core=True,
+            is_under_threshold=is_under_threshold,
+        )
 
         return AssemblyResult(
             dossier_type=dossier_type,
@@ -386,6 +448,316 @@ class AssemblyService:
             compression_tier=compression_tier,
             is_under_threshold=is_under_threshold,
             bytes_saved=bytes_saved,
+            is_split=False,
+            parts=[single_part],
+        )
+
+    def assemble_split_dossier(
+        self,
+        dossier_type: DossierType,
+        context: Dict[str, Any],
+        chapter_payloads: List[ChapterAssemblyPayload],
+        bates_prefix: Optional[str] = None,
+        core_max_bytes: int = TARGET_CORE_DOSSIER_MAX_BYTES,
+        annexure_max_bytes: int = CDSCO_PORTAL_MAX_BYTES,
+    ) -> AssemblyResult:
+        """Tier 3: Assembles a multi-part split dossier for files exceeding portal limits.
+
+        Partitions chapters into:
+        1. Core Technical Dossier (root narratives, specifications, executive summaries <= 5MB)
+        2. Discrete Standalone Annexures (heavy lab test reports, validation assays <= 10MB each)
+
+        Maintains continuous, sequential Bates numbering and running page numbers across
+        the entire submission filing. Synthesizes a unified Table of Contents in the Core
+        Dossier with cross-referenced filing part badges.
+        """
+        prefix = bates_prefix or (
+            "DMF" if dossier_type == DossierType.DMF else "PMF"
+        )
+        dossier_title = (
+            "Device Master File (DMF)"
+            if dossier_type == DossierType.DMF
+            else "Plant Master File (PMF)"
+        )
+        statutory_schedule = (
+            "MDR 2017 Fourth Schedule Part III"
+            if dossier_type == DossierType.DMF
+            else "MDR 2017 Fourth Schedule Part II"
+        )
+        tracking_code = str(context.get("submission", {}).get("tracking_code") or context.get("tracking_code") or "CDSCO-FILING")
+
+        active_chapters = [ch for ch in chapter_payloads if ch.page_count > 0]
+        if not active_chapters:
+            raise NoEvidenceFoundError(f"No satisfied chapters with valid PDF pages provided for {dossier_title}")
+
+        # 1. Partition chapters into Core vs Discrete Annexures
+        core_payloads: List[ChapterAssemblyPayload] = []
+        annexure_payloads: List[ChapterAssemblyPayload] = []
+
+        for ch in active_chapters:
+            total_bytes = sum(len(b) for b in ch.document_streams)
+            # Level 2 sub-clauses (test reports) or chapters with payload > 2MB become standalone annexures
+            if ch.spec.level > 1 or total_bytes > 2 * 1024 * 1024:
+                annexure_payloads.append(ch)
+            else:
+                core_payloads.append(ch)
+
+        # Ensure we have at least one annexure if split was engaged
+        if not annexure_payloads and len(active_chapters) > 1:
+            sorted_candidates = sorted(
+                [c for c in active_chapters if c.spec.chapter_number != "1.0"],
+                key=lambda c: sum(len(b) for b in c.document_streams),
+                reverse=True,
+            )
+            if sorted_candidates:
+                annexure_payloads.append(sorted_candidates[0])
+                core_payloads = [c for c in active_chapters if c not in annexure_payloads]
+
+        # Ensure core retains at least one chapter
+        if not core_payloads and annexure_payloads:
+            core_payloads.append(annexure_payloads.pop(0))
+
+        # 2. Continuous Two-Pass Offset Math across all parts
+        # Pass 1: Estimate 2 front-matter pages in Core (Cover + TOC)
+        front_pages = 2
+        running_page = 1 + front_pages
+        toc_entries: List[Dict[str, Any]] = []
+
+        for ch in core_payloads:
+            ch.start_page = running_page
+            toc_entries.append({
+                "code": ch.spec.code,
+                "chapter_number": ch.spec.chapter_number,
+                "title": ch.spec.title,
+                "statutory_citation": ch.spec.statutory_citation,
+                "level": ch.spec.level,
+                "parent_code": ch.spec.parent_code,
+                "start_page": ch.start_page,
+                "page_count": ch.page_count,
+                "part_name": "Core Technical Dossier",
+                "is_annexure": False,
+                "document_titles": ch.document_titles,
+            })
+            running_page += ch.page_count
+
+        for ch in annexure_payloads:
+            ch.start_page = running_page
+            part_name = f"Annexure {ch.spec.chapter_number}"
+            toc_entries.append({
+                "code": ch.spec.code,
+                "chapter_number": ch.spec.chapter_number,
+                "title": ch.spec.title,
+                "statutory_citation": ch.spec.statutory_citation,
+                "level": ch.spec.level,
+                "parent_code": ch.spec.parent_code,
+                "start_page": ch.start_page,
+                "page_count": ch.page_count,
+                "part_name": part_name,
+                "is_annexure": True,
+                "document_titles": ch.document_titles,
+            })
+            running_page += ch.page_count
+
+        global_total_pages = running_page - 1
+
+        # 3. Render Cover & TOC
+        split_context = dict(context)
+        split_context.update({
+            "is_split": True,
+            "parts_count": 1 + len(annexure_payloads),
+            "annexures_count": len(annexure_payloads),
+        })
+
+        cover_toc_bytes, actual_front = self.render_cover_and_toc(
+            dossier_type=dossier_type,
+            context=split_context,
+            toc_entries=toc_entries,
+            total_pages=global_total_pages,
+            bates_prefix=prefix,
+        )
+
+        if actual_front != front_pages:
+            diff = actual_front - front_pages
+            for entry in toc_entries:
+                entry["start_page"] += diff
+            for ch in core_payloads:
+                ch.start_page += diff
+            for ch in annexure_payloads:
+                ch.start_page += diff
+            global_total_pages += diff
+            front_pages = actual_front
+
+            cover_toc_bytes, _ = self.render_cover_and_toc(
+                dossier_type=dossier_type,
+                context=split_context,
+                toc_entries=toc_entries,
+                total_pages=global_total_pages,
+                bates_prefix=prefix,
+            )
+
+        # 4. Compile & Stamp Core Part
+        core_doc = pymupdf.open()
+        with pymupdf.open(stream=cover_toc_bytes, filetype="pdf") as fdoc:
+            core_doc.insert_pdf(fdoc)
+
+        for ch in core_payloads:
+            for dbytes in ch.document_streams:
+                with pymupdf.open(stream=dbytes, filetype="pdf") as pdoc:
+                    core_doc.insert_pdf(pdoc)
+
+        core_pages_count = len(core_doc)
+        for i in range(core_pages_count):
+            global_page = i + 1
+            page = core_doc[i]
+            rect = page.rect
+
+            # Top Header
+            header_text = f"CDSCO Statutory Technical Dossier - MDR 2017 Fourth Schedule | {tracking_code} | Core Dossier"
+            page.insert_text(
+                pymupdf.Point(40, 24),
+                header_text,
+                fontsize=7.5,
+                fontname="helv",
+                color=(0.4, 0.45, 0.5),
+            )
+
+            # Bottom Bates Footer
+            bates_text = f"{prefix}-{global_page:04d} | Page {global_page} of {global_total_pages} (Core Dossier)"
+            text_len = pymupdf.get_text_length(bates_text, fontname="helv", fontsize=8.5)
+            x_pos = max(40, rect.width - 40 - text_len)
+            y_pos = rect.height - 20
+            page.insert_text(
+                pymupdf.Point(x_pos, y_pos),
+                bates_text,
+                fontsize=8.5,
+                fontname="helv",
+                color=(0.15, 0.2, 0.25),
+            )
+
+        # Inject bookmarks for Core
+        core_bookmarks = [
+            [1, f"{dossier_title} - Cover Page", 1],
+            [1, "Table of Contents & Multi-Part Index", 2],
+        ]
+        for entry in toc_entries:
+            if not entry.get("is_annexure"):
+                core_bookmarks.append([entry["level"], f"Chapter {entry['chapter_number']}: {entry['title']}", entry["start_page"]])
+            else:
+                core_bookmarks.append([entry["level"], f"Annexure {entry['chapter_number']}: {entry['title']} (See Separate File)", entry["start_page"]])
+
+        core_doc.set_toc(core_bookmarks)
+        raw_core_bytes = core_doc.tobytes(deflate=True, clean=True)
+        core_doc.close()
+
+        opt_core_res = pdf_compressor.optimize_for_portal(raw_core_bytes)
+        final_core_bytes = opt_core_res.pdf_bytes
+        core_sha256 = calculate_sha256(final_core_bytes)
+
+        core_part = DossierPart(
+            part_name="Core Technical Dossier",
+            filename=f"Master_{dossier_type.value}_Core.pdf",
+            file_size_bytes=len(final_core_bytes),
+            sha256_hash=core_sha256,
+            pdf_bytes=final_core_bytes,
+            total_pages=core_pages_count,
+            bates_start=f"{prefix}-0001",
+            bates_end=f"{prefix}-{core_pages_count:04d}",
+            chapters_included=[c.spec.code for c in core_payloads],
+            is_core=True,
+            is_under_threshold=len(final_core_bytes) <= core_max_bytes,
+        )
+
+        parts: List[DossierPart] = [core_part]
+
+        # 5. Compile & Stamp Each Discrete Annexure Part
+        for ch in annexure_payloads:
+            annex_doc = pymupdf.open()
+            for dbytes in ch.document_streams:
+                with pymupdf.open(stream=dbytes, filetype="pdf") as pdoc:
+                    annex_doc.insert_pdf(pdoc)
+
+            annex_pages_count = len(annex_doc)
+            start_p = ch.start_page
+            for j in range(annex_pages_count):
+                global_p = start_p + j
+                page = annex_doc[j]
+                rect = page.rect
+
+                header_text = (
+                    f"CDSCO Statutory Technical Dossier - MDR 2017 Fourth Schedule | "
+                    f"{tracking_code} | Annexure {ch.spec.chapter_number}"
+                )
+                page.insert_text(
+                    pymupdf.Point(40, 24),
+                    header_text,
+                    fontsize=7.5,
+                    fontname="helv",
+                    color=(0.4, 0.45, 0.5),
+                )
+
+                bates_text = (
+                    f"{prefix}-{global_p:04d} | Page {global_p} of {global_total_pages} "
+                    f"(Annexure {ch.spec.chapter_number})"
+                )
+                text_len = pymupdf.get_text_length(bates_text, fontname="helv", fontsize=8.5)
+                x_pos = max(40, rect.width - 40 - text_len)
+                y_pos = rect.height - 20
+                page.insert_text(
+                    pymupdf.Point(x_pos, y_pos),
+                    bates_text,
+                    fontsize=8.5,
+                    fontname="helv",
+                    color=(0.15, 0.2, 0.25),
+                )
+
+            annex_doc.set_toc([
+                [1, f"Annexure {ch.spec.chapter_number}: {ch.spec.title}", 1]
+            ])
+            raw_annex_bytes = annex_doc.tobytes(deflate=True, clean=True)
+            annex_doc.close()
+
+            opt_annex_res = pdf_compressor.optimize_for_portal(raw_annex_bytes)
+            final_annex_bytes = opt_annex_res.pdf_bytes
+            annex_sha256 = calculate_sha256(final_annex_bytes)
+
+            clean_ch_num = ch.spec.chapter_number.replace(".", "_")
+            clean_title = "".join(c if c.isalnum() else "_" for c in ch.spec.title).strip("_")
+            filename = f"Annexure_{clean_ch_num}_{clean_title[:30]}.pdf"
+
+            annex_part = DossierPart(
+                part_name=f"Annexure {ch.spec.chapter_number} - {ch.spec.title}",
+                filename=filename,
+                file_size_bytes=len(final_annex_bytes),
+                sha256_hash=annex_sha256,
+                pdf_bytes=final_annex_bytes,
+                total_pages=annex_pages_count,
+                bates_start=f"{prefix}-{start_p:04d}",
+                bates_end=f"{prefix}-{start_p + annex_pages_count - 1:04d}",
+                chapters_included=[ch.spec.code],
+                is_core=False,
+                is_under_threshold=len(final_annex_bytes) <= annexure_max_bytes,
+            )
+            parts.append(annex_part)
+
+        # 6. Return Multi-Part AssemblyResult
+        return AssemblyResult(
+            dossier_type=dossier_type,
+            dossier_title=dossier_title,
+            statutory_schedule=statutory_schedule,
+            bates_prefix=prefix,
+            total_pages=global_total_pages,
+            bates_start=f"{prefix}-0001",
+            bates_end=f"{prefix}-{global_total_pages:04d}",
+            file_size_bytes=core_part.file_size_bytes,
+            sha256_hash=core_part.sha256_hash,
+            pdf_bytes=core_part.pdf_bytes,
+            toc_entries=toc_entries,
+            chapters_included=[c.spec.code for c in active_chapters],
+            compression_tier=CompressionTier.TIER_3_STATUTORY_SPLIT,
+            is_under_threshold=all(p.is_under_threshold for p in parts),
+            bytes_saved=sum(p.file_size_bytes for p in parts),
+            is_split=True,
+            parts=parts,
         )
 
     async def assemble_submission_dossier(
@@ -396,6 +768,7 @@ class AssemblyService:
         bates_prefix: Optional[str] = None,
         include_cover_toc: bool = True,
         optimize_portal_threshold: bool = True,
+        force_split: bool = False,
     ) -> AssemblyResult:
         """Assembles a complete Fourth Schedule technical dossier directly from an active database submission."""
         # 1. Fetch Submission with Profiles, Entities, and Evidence Links
@@ -492,6 +865,7 @@ class AssemblyService:
             bates_prefix=bates_prefix,
             include_cover_toc=include_cover_toc,
             optimize_portal_threshold=optimize_portal_threshold,
+            force_split=force_split,
         )
 
 

@@ -291,8 +291,16 @@
         </tr>
         <tr>
           <td class="label-col">Continuous Bates Numbering</td>
-          <td class="value-col"><span class="bates-badge">{{ context.bates_prefix }}-0001</span> to <span class="bates-badge">{{ context.bates_prefix }}-{{ "%04d"|format(context.total_pages) }}</span> (Total Pages: {{ context.total_pages }})</td>
+          <td class="value-col"><span class="bates-badge">{{ context.bates_prefix }}-0001</span> to <span class="bates-badge">{{ context.bates_prefix }}-{{ "%04d"|format(context.total_pages) }}</span> (Total Pages: {{ context.total_pages }}{% if context.is_split %}, Multi-Part Filing: {{ context.parts_count }} files{% endif %})</td>
         </tr>
+        {% if context.is_split %}
+        <tr>
+          <td class="label-col">Statutory Filing Structure</td>
+          <td class="value-col">
+            <strong>Multi-Part Technical Submission (Tier 3 Split):</strong> Core Dossier (&le; 5MB) + {{ context.annexures_count }} Discrete Annexures (&le; 10MB each) per CDSCO Portal Upload Rules
+          </td>
+        </tr>
+        {% endif %}
         <tr>
           <td class="label-col">Compilation Timestamp</td>
           <td class="value-col">{{ context.assembly_date | default('Current Regulatory Filing Date') }}</td>
@@ -363,6 +371,9 @@
           <td class="center">{{ entry.chapter_number }}</td>
           <td class="{% if entry.level == 2 %}toc-sub-indent{% endif %}">
             {{ entry.title }}
+            {% if entry.part_name and entry.is_annexure %}
+              <span style="display: inline-block; margin-left: 4pt; font-size: 7pt; font-weight: 700; color: #1e3a8a; background: #e0f2fe; padding: 1pt 4pt; border-radius: 2pt;">{{ entry.part_name }}</span>
+            {% endif %}
             {% if entry.statutory_citation %}
               <div style="font-size: 7.5pt; font-weight: normal; color: #64748b;">{{ entry.statutory_citation }}</div>
             {% endif %}
