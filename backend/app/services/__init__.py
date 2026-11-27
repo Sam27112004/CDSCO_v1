@@ -61,6 +61,11 @@ from app.services.assembly_service import (
     ChapterAssemblyPayload,
     AssemblyError,
 )
+from app.services.job_runner import (
+    DossierJobRunner,
+    job_runner,
+    run_dossier_assembly_job,
+)
 
 __all__ = [
     "DefinitionService",
@@ -110,6 +115,9 @@ __all__ = [
     "DossierPart",
     "ChapterAssemblyPayload",
     "AssemblyError",
+    "DossierJobRunner",
+    "job_runner",
+    "run_dossier_assembly_job",
 ]
 
 

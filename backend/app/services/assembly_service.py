@@ -790,8 +790,38 @@ class AssemblyService:
         if not submission:
             raise AssemblyError(f"Submission '{submission_id}' not found")
 
-        # 2. Build Context for Cover Page
-        context = generator_service.build_context(submission)
+        # 2. Build Context for Cover Page from GeneratorService
+        base_ctx = generator_service.resolve_submission_context(submission)
+        app_def = submission.application_definition
+        app_ctx = base_ctx.get("applicant", {})
+        mfg_ctx = base_ctx.get("manufacturer", {})
+        dev_ctx = base_ctx.get("device", {})
+        sub_ctx = base_ctx.get("submission", {})
+
+        context: Dict[str, Any] = {
+            "submission": {
+                "tracking_code": sub_ctx.get("tracking_code", submission.tracking_code),
+                "risk_class": dev_ctx.get("risk_class", submission.risk_class),
+            },
+            "pathway_code": sub_ctx.get("application_code", getattr(app_def, "code", "MD-14") if app_def else "MD-14"),
+            "pathway_title": getattr(app_def, "title", "Statutory Application") if app_def else "Statutory Application",
+            "device": dev_ctx,
+            "applicant": {
+                "name": app_ctx.get("legal_name", "Authorized Applicant"),
+                "address": app_ctx.get("registered_address", ""),
+            },
+            "manufacturer": {
+                "name": mfg_ctx.get("legal_name", "Legal Manufacturer"),
+                "address": mfg_ctx.get("site_address", ""),
+                "country": mfg_ctx.get("country", ""),
+            },
+            "site": {
+                "name": mfg_ctx.get("site_name") or mfg_ctx.get("legal_name", "Manufacturing Site"),
+                "address": mfg_ctx.get("site_address", ""),
+            },
+            "signatory_name": app_ctx.get("signatory_name", "Authorized Signatory"),
+            "signatory_designation": app_ctx.get("signatory_designation", "Director / Regulatory Affairs"),
+        }
 
         # 3. Resolve Applicable Chapters
         manifest = dossier_manifest_service.resolve_manifest(
