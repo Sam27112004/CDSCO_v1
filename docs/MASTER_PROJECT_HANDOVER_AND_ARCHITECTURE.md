@@ -708,7 +708,7 @@ The project follows a strict 3-Phase sequential workflow:
   - [x] Build `GET /api/v1/jobs/{job_id}` polling endpoint for progress & compression stats (Task 2.5.3)
   - [x] Build Assembly Center UI view in Next.js (chapter tree, Bates config, 10MB threshold gauge) (Task 2.5.4)
 - [ ] **Task 2.6: UI/UX Rework (Ref: `docs/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md`)**
-  - [ ] 2.6.1: Redesign `/submissions/new` into 6-question plain-language onboarding questionnaire
+  - [x] 2.6.1: Redesign `/submissions/new` into 6-question plain-language onboarding questionnaire
   - [ ] 2.6.2: Rework `/submissions/[id]` with Horizontal Top Journey Bar, Form-Only Canvas, and collapsible Right Guide Drawer
   - [ ] 2.6.3: Upgrade Docassemble `DynamicFormRenderer` with sequential Split Sub-Parts (Lock & Advance) + `Split | One Page` toggle
   - [ ] 2.6.4: Upgrade `PortalFieldsTab` with sequential Split Sub-Parts (Lock & Advance) + `Split | One Page` toggle
@@ -729,4 +729,4 @@ The project follows a strict 3-Phase sequential workflow:
 
 This document, combined with the detailed technical specifications in [`docs/technical_reference/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/technical_reference) and the automated test suite in [`tests/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/tests/), provides complete architectural, regulatory, and technical self-sufficiency.
 
-Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.6.1 (Redesign `/submissions/new` into a 6-question plain-language onboarding questionnaire)** with zero ambiguity.
+Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.6.2 (Rework `/submissions/[id]` with Horizontal Top Journey Bar, Form-Only Canvas, and collapsible Right Guide Drawer)** with zero ambiguity.

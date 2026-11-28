@@ -104,7 +104,7 @@
 - [x] **2.5.4:** Build Assembly Center view in Next.js with chapter tree, Bates configuration, and 10MB Threshold Gauge.
 
 ### Task 2.6: UI/UX Rework (Guided Questionnaire & Uncluttered Journey Workspace — Ref: `03.5_UI_UX`)
-- [ ] **2.6.1:** Redesign Pre-Workspace Onboarding (`/submissions/new`) into a 6-question plain-language questionnaire (one question per screen, click-driven cards, smart statutory constraints, and tailored launch summary).
+- [x] **2.6.1:** Redesign Pre-Workspace Onboarding (`/submissions/new`) into a 6-question plain-language questionnaire (one question per screen, click-driven cards, smart statutory constraints, and tailored launch summary).
 - [ ] **2.6.2:** Rework `/submissions/[id]` into the Clean Journey Workspace Layout (Horizontal Top Journey Bar with free stage-click + Next/Prev + Jump-to-Step popover, header readiness pill, form-only center canvas, and collapsible Right Guide Drawer open by default on desktop with state persisted).
 - [ ] **2.6.3:** Refactor Docassemble-style Guided Form Generation (`DynamicFormRenderer`) to use sequential Split Step-by-Step Sub-Parts with Lock & Advance progression (compiling PDF on final lock) plus a `Split Steps | All on One Page` View Mode toggle.
 - [ ] **2.6.4:** Refactor `PortalFieldsTab` (SUGAM Web-Form Details) into sequential Split Step-by-Step Sub-Parts with immediate backend persistence on each sub-part lock, conditional section hiding, Right Guide synchronization, and `Split Steps | One Page` toggle.
