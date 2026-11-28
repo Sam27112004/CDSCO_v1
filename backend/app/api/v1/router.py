@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.evidence import router as evidence_router
+from app.api.v1.jobs import router as jobs_router
 from app.api.v1.profiles import router as profiles_router
 from app.api.v1.submissions import router as submissions_router
 from app.core.config import settings
@@ -14,6 +15,7 @@ api_router = APIRouter()
 api_router.include_router(submissions_router)
 api_router.include_router(profiles_router)
 api_router.include_router(evidence_router)
+api_router.include_router(jobs_router)
 
 
 @api_router.get("/health", response_model=HealthResponse, tags=["Health"])

@@ -63,6 +63,31 @@ class DossierPartMetadata(BaseModel):
     chapters_included: List[str] = Field(default_factory=list)
     is_core: bool = False
     is_under_threshold: bool = True
+    download_url: Optional[str] = None
+
+
+class CompressionStatsResponse(BaseModel):
+    """Structured telemetry describing dossier pagination, Bates range, and 10MB threshold compliance."""
+
+    dossier_type: Optional[str] = None
+    dossier_title: Optional[str] = None
+    statutory_schedule: Optional[str] = None
+    stage: Optional[str] = None
+    bates_prefix: Optional[str] = None
+    bates_start: Optional[str] = None
+    bates_end: Optional[str] = None
+    total_pages: int = 0
+    file_size_bytes: int = 0
+    threshold_bytes: int = 10485760
+    threshold_percent: float = 0.0
+    bytes_saved: int = 0
+    compression_tier: Optional[str] = None
+    is_under_threshold: bool = True
+    is_split: bool = False
+    sha256_hash: Optional[str] = None
+    chapters_included: List[str] = Field(default_factory=list)
+    toc_entries: List[Dict[str, Any]] = Field(default_factory=list)
+    parts: List[DossierPartMetadata] = Field(default_factory=list)
 
 
 class BackgroundJobResponse(BaseModel):
@@ -76,7 +101,9 @@ class BackgroundJobResponse(BaseModel):
     status: str
     progress_percent: int
     artifact_path: Optional[str] = None
+    download_url: Optional[str] = None
     metadata_payload: Dict[str, Any] = Field(default_factory=dict)
+    compression_stats: CompressionStatsResponse = Field(default_factory=CompressionStatsResponse)
     error_message: Optional[str] = None
     created_at: datetime
     completed_at: Optional[datetime] = None
