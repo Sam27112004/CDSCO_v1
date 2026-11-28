@@ -1,23 +1,23 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
   RefreshCw,
-  ShieldCheck,
   AlertTriangle,
-  ChevronRight,
-  Sparkles,
   Trash2,
   Layers,
   FileText,
   BookOpenCheck,
+  HelpCircle,
+  CheckCircle2,
 } from "lucide-react";
 import { useSubmission, useDeleteSubmission } from "@/hooks/useSubmissions";
-import { ChecklistTree } from "@/components/workspace/ChecklistTree";
-import { GuidanceCard } from "@/components/workspace/GuidanceCard";
+import { HorizontalJourneyBar, isEntitySatisfied } from "@/components/workspace/HorizontalJourneyBar";
+import { RightGuideDrawer } from "@/components/workspace/RightGuideDrawer";
 import { SlotActionArea } from "@/components/workspace/SlotActionArea";
 import { PortalFieldsTab } from "@/components/workspace/PortalFieldsTab";
 import { AssemblyCenterTab } from "@/components/workspace/AssemblyCenterTab";
@@ -28,17 +28,47 @@ import {
 } from "@/components/submissions/StatusBadge";
 import { DeleteSubmissionModal } from "@/components/submissions/DeleteSubmissionModal";
 
+const GUIDE_STORAGE_KEY = "cdsco_guide_drawer_open";
+
 export default function SubmissionWorkspacePage() {
   const router = useRouter();
   const params = useParams();
   const submissionId = String(params?.id || "");
-  const { data: submission, isLoading, isError, error, refetch, isFetching } = useSubmission(submissionId);
+  const { data: submission, isLoading, isError, error, refetch, isFetching } =
+    useSubmission(submissionId);
   const deleteMutation = useDeleteSubmission();
 
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<
     "CHECKLIST" | "PORTAL_FIELDS" | "ASSEMBLY_CENTER"
   >("CHECKLIST");
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  // Collapsible Right Guide Drawer: defaults open on desktop (>= 768px), persisted in localStorage
+  const [isGuideOpen, setIsGuideOpen] = useState<boolean>(true);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(GUIDE_STORAGE_KEY);
+      if (saved !== null) {
+        setIsGuideOpen(saved === "true");
+      } else {
+        setIsGuideOpen(window.innerWidth >= 1024);
+      }
+    } catch {
+      setIsGuideOpen(true);
+    }
+  }, []);
+
+  const toggleGuideDrawer = (nextOpen?: boolean) => {
+    setIsGuideOpen((prev) => {
+      const target = typeof nextOpen === "boolean" ? nextOpen : !prev;
+      try {
+        window.localStorage.setItem(GUIDE_STORAGE_KEY, String(target));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return target;
+    });
+  };
 
   const handleDeleteSubmission = async () => {
     try {
@@ -55,7 +85,6 @@ export default function SubmissionWorkspacePage() {
   // Selected slot state
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
 
-  // Default to first slot if none selected
   const activeEntity = useMemo(() => {
     if (!entities.length) return null;
     if (activeSlotId) {
@@ -65,12 +94,29 @@ export default function SubmissionWorkspacePage() {
     return entities[0];
   }, [entities, activeSlotId]);
 
-  // Calculate live stats
+  const activeIndex = useMemo(() => {
+    if (!activeEntity) return 0;
+    const idx = entities.findIndex((e) => e.slot_id === activeEntity.slot_id);
+    return idx >= 0 ? idx : 0;
+  }, [entities, activeEntity]);
+
+  const handlePrevStep = () => {
+    if (activeIndex > 0) {
+      setActiveSlotId(entities[activeIndex - 1].slot_id);
+    }
+  };
+
+  const handleNextStep = () => {
+    if (activeIndex < entities.length - 1) {
+      setActiveSlotId(entities[activeIndex + 1].slot_id);
+    } else {
+      setActiveWorkspaceTab("ASSEMBLY_CENTER");
+    }
+  };
+
+  // Calculate top-bar readiness stats
   const totalSlots = entities.length;
-  const satisfiedSlots = entities.filter(
-    (e) => e.status === "SATISFIED" || (e.evidence_links && e.evidence_links.length > 0)
-  ).length;
-  const missingSlots = totalSlots - satisfiedSlots;
+  const satisfiedSlots = entities.filter(isEntitySatisfied).length;
   const progressPercent = totalSlots > 0 ? Math.round((satisfiedSlots / totalSlots) * 100) : 0;
 
   if (isLoading) {
@@ -78,8 +124,12 @@ export default function SubmissionWorkspacePage() {
       <div className="flex h-[calc(100vh-3.5rem)] items-center justify-center bg-slate-50">
         <div className="text-center space-y-3">
           <RefreshCw className="h-8 w-8 animate-spin text-blue-600 mx-auto" />
-          <h3 className="text-sm font-semibold text-slate-800">Loading statutory submission workspace...</h3>
-          <p className="text-xs text-slate-500">Resolving 36-48 checklist slots and regulatory blueprints</p>
+          <h3 className="text-sm font-semibold text-slate-800">
+            Loading your guided filing workspace...
+          </h3>
+          <p className="text-xs text-slate-500">
+            Organizing applicable stages and statutory forms
+          </p>
         </div>
       </div>
     );
@@ -90,9 +140,12 @@ export default function SubmissionWorkspacePage() {
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <div className="rounded-2xl border border-red-200 bg-red-50 p-8 shadow-xs">
           <AlertTriangle className="h-10 w-10 text-red-600 mx-auto mb-3" />
-          <h2 className="text-base font-bold text-red-900">Failed to load submission workspace</h2>
+          <h2 className="text-base font-bold text-red-900">
+            Failed to load submission workspace
+          </h2>
           <p className="mt-1 text-xs text-red-700">
-            {error?.message || `Submission '${submissionId}' could not be retrieved from the server.`}
+            {error?.message ||
+              `Submission '${submissionId}' could not be retrieved from the server.`}
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Link
@@ -119,25 +172,28 @@ export default function SubmissionWorkspacePage() {
     device_family_name?: string;
   };
   const pathwayCode = anySub.pathway_code || "MD-14";
-  const deviceFamily = anySub.device_family_name || submission.device_category.replace("_", " ");
+  const deviceFamily =
+    anySub.device_family_name || submission.device_category.replace("_", " ");
+
+  const activeIsSatisfied = activeEntity ? isEntitySatisfied(activeEntity) : false;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-100">
-      {/* Top Workspace Bar */}
+    <div className="flex flex-col h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-50">
+      {/* Compact Header with Readiness Gauge & Collapsible Guide Toggle */}
       <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          {/* Breadcrumbs and Title */}
+          {/* Left Identity */}
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/"
               className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors shrink-0"
-              title="Return to Portfolio Dashboard"
+              title="Return to Dashboard"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono text-sm font-bold text-slate-900">
                   {submission.tracking_code}
                 </span>
@@ -146,23 +202,22 @@ export default function SubmissionWorkspacePage() {
                 <StatusBadge status={submission.status} />
               </div>
               <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                {deviceFamily} • {submission.filing_modality} Modality
+                {deviceFamily} • {submission.filing_modality}
               </p>
             </div>
           </div>
 
-          {/* Readiness Gauge & Quick Stats */}
-          <div className="flex items-center gap-5 shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <div className="text-xs font-bold text-slate-900">
-                  {progressPercent}% Complete
-                </div>
-                <div className="text-[11px] text-slate-500">
-                  {satisfiedSlots}/{totalSlots} slots satisfied
-                </div>
+          {/* Right Header Controls: Readiness Pill + Guide Toggle + Actions */}
+          <div className="flex items-center gap-3 shrink-0 flex-wrap">
+            {/* Compact Top Readiness Pill */}
+            <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <div className="text-xs">
+                <span className="font-bold text-slate-900">{progressPercent}% Ready</span>
+                <span className="text-slate-500 ml-1.5 font-mono text-[11px]">
+                  ({satisfiedSlots}/{totalSlots})
+                </span>
               </div>
-              <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-200">
+              <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-200">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
                     progressPercent === 100
@@ -176,42 +231,59 @@ export default function SubmissionWorkspacePage() {
               </div>
             </div>
 
+            {/* Guide Drawer Toggle */}
+            <button
+              type="button"
+              onClick={() => toggleGuideDrawer()}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                isGuideOpen
+                  ? "border-blue-600 bg-blue-50 text-blue-700"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+              title="Toggle contextual regulatory guide drawer"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>{isGuideOpen ? "Guide Open" : "? Open Guide"}</span>
+            </button>
+
             <button
               onClick={() => refetch()}
               disabled={isFetching}
-              className="rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 transition-colors"
-              title="Refresh submission data"
+              className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 transition-colors"
+              title="Refresh submission"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`}
+              />
             </button>
 
             <button
               type="button"
               onClick={() => setIsDeleteModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50/50 px-2.5 py-1.5 text-xs font-semibold text-red-600 shadow-xs hover:bg-red-100 hover:text-red-700 transition-colors"
-              title="Delete statutory submission workspace"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50/50 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 hover:text-red-700 transition-colors"
+              title="Delete submission workspace"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>Delete</span>
+              <span className="hidden sm:inline">Delete</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Workspace View Mode Tab Switcher */}
+      {/* Primary Workspace Mode Switcher */}
       <nav className="shrink-0 border-b border-slate-200 bg-white px-4">
-        <div className="flex gap-6">
+        <div className="flex gap-6 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveWorkspaceTab("CHECKLIST")}
-            className={`flex items-center gap-2 border-b-2 py-3 text-xs font-bold transition-colors ${
+            className={`flex items-center gap-2 border-b-2 py-2.5 text-xs font-bold whitespace-nowrap transition-colors ${
               activeWorkspaceTab === "CHECKLIST"
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
             }`}
           >
             <Layers className="h-4 w-4" />
-            <span>Statutory Document Checklist</span>
+            <span>Guided Filing Steps</span>
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                 activeWorkspaceTab === "CHECKLIST"
@@ -219,194 +291,175 @@ export default function SubmissionWorkspacePage() {
                   : "bg-slate-100 text-slate-600"
               }`}
             >
-              {totalSlots} Slots
+              {satisfiedSlots}/{totalSlots}
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveWorkspaceTab("PORTAL_FIELDS")}
-            className={`flex items-center gap-2 border-b-2 py-3 text-xs font-bold transition-colors ${
+            className={`flex items-center gap-2 border-b-2 py-2.5 text-xs font-bold whitespace-nowrap transition-colors ${
               activeWorkspaceTab === "PORTAL_FIELDS"
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
             }`}
           >
             <FileText className="h-4 w-4" />
-            <span>CDSCO Portal Form Fields & Specifications</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                activeWorkspaceTab === "PORTAL_FIELDS"
-                  ? "bg-blue-100 text-blue-800"
-                  : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              Web Form
-            </span>
+            <span>SUGAM Web-Form Details</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveWorkspaceTab("ASSEMBLY_CENTER")}
-            className={`flex items-center gap-2 border-b-2 py-3 text-xs font-bold transition-colors ${
+            className={`flex items-center gap-2 border-b-2 py-2.5 text-xs font-bold whitespace-nowrap transition-colors ${
               activeWorkspaceTab === "ASSEMBLY_CENTER"
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
             }`}
           >
             <BookOpenCheck className="h-4 w-4" />
-            <span>Master Dossier Assembly Center</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                activeWorkspaceTab === "ASSEMBLY_CENTER"
-                  ? "bg-blue-100 text-blue-800"
-                  : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              Engine 2
-            </span>
+            <span>Master Dossier &amp; 10MB Assembly</span>
           </button>
         </div>
       </nav>
 
-      {/* Main Workspace Body: Portal Fields, Assembly Center, OR Checklist Split View */}
-      {activeWorkspaceTab === "PORTAL_FIELDS" ? (
-        <div className="flex-1 overflow-y-auto bg-slate-50 p-6 lg:p-8">
-          <div className="mx-auto max-w-6xl">
-            <PortalFieldsTab
-              submission={submission}
-              pathwayCode={pathwayCode}
-              deviceCategory={submission.device_category}
-              onNavigateToSlot={(slotId) => {
-                setActiveSlotId(slotId);
-                setActiveWorkspaceTab("CHECKLIST");
-              }}
-            />
-          </div>
-        </div>
-      ) : activeWorkspaceTab === "ASSEMBLY_CENTER" ? (
-        <div className="flex-1 overflow-y-auto bg-slate-50 p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">
-            <AssemblyCenterTab
-              submissionId={submissionId}
-              trackingCode={submission.tracking_code}
-              onNavigateToChecklist={() => setActiveWorkspaceTab("CHECKLIST")}
-            />
-          </div>
-        </div>
-      ) : (
-        /* Main 3-Panel Split Workspace */
-        <div className="flex flex-1 overflow-hidden">
-          {/* LEFT PANE: 36-48 Slot Checklist Tree */}
-          <aside className="w-80 lg:w-96 shrink-0 h-full overflow-hidden">
-          <ChecklistTree
-            entities={entities}
-            activeSlotId={activeEntity?.slot_id || null}
-            onSelectSlot={(slotId) => setActiveSlotId(slotId)}
-          />
-        </aside>
-
-        {/* CENTER PANE: Entity Workspace Controller */}
-        <main className="flex-1 overflow-y-auto p-6 space-y-6">
-          {activeEntity ? (
-            <>
-              {/* Slot Header Banner */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  <span>Slot {activeEntity.slot_id}</span>
-                  <ChevronRight className="h-3 w-3" />
-                  <span>{activeEntity.category?.replace(/_/g, " ") || "Statutory Document"}</span>
-                </div>
-                <h2 className="text-lg font-bold text-slate-900 mt-1">
-                  {activeEntity.slot_title}
-                </h2>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
-                    Fulfillment: {activeEntity.fulfillment_mode}
-                  </span>
-                  <span className={`rounded px-2 py-0.5 font-semibold ${
-                    activeEntity.status === "SATISFIED" || (activeEntity.evidence_links && activeEntity.evidence_links.length > 0)
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-red-100 text-red-700"
-                  }`}>
-                    {activeEntity.status === "SATISFIED" || (activeEntity.evidence_links && activeEntity.evidence_links.length > 0)
-                      ? "SATISFIED (Evidence Attached)"
-                      : "MISSING (Action Required)"}
-                  </span>
-                  {activeEntity.chapter && (
-                    <span className="rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-700">
-                      Chapter: {activeEntity.chapter}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* 8-Point Regulatory Guidance Card */}
-              <GuidanceCard entity={activeEntity} />
-
-              {/* Slot Action Area (Dual Fulfillment: Upload / Generate) */}
-              <SlotActionArea
-                submission={submission}
-                submissionId={submissionId}
-                entity={activeEntity}
-              />
-            </>
-          ) : (
-            <div className="flex h-full items-center justify-center text-center p-12 text-slate-400">
-              Select a slot from the checklist tree on the left.
-            </div>
-          )}
-        </main>
-
-        {/* RIGHT PANE: Submission Readiness Drawer */}
-        <aside className="hidden xl:block w-72 shrink-0 border-l border-slate-200 bg-white p-5 overflow-y-auto space-y-5">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-              <ShieldCheck className="h-4 w-4 text-blue-600" />
-              <span>Readiness Breakdown</span>
-            </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Statutory pre-submission audit
-            </p>
-          </div>
-
-          {/* Metrics summary */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/50 p-2.5 text-xs">
-              <span className="text-slate-600 font-medium">Mandatory Slots</span>
-              <span className="font-bold text-slate-900">{totalSlots}</span>
-            </div>
-            <div className="flex items-center justify-between rounded-lg border border-emerald-100 bg-emerald-50/40 p-2.5 text-xs">
-              <span className="text-emerald-800 font-medium">Satisfied & Attached</span>
-              <span className="font-bold text-emerald-800">{satisfiedSlots}</span>
-            </div>
-            <div className="flex items-center justify-between rounded-lg border border-red-100 bg-red-50/40 p-2.5 text-xs">
-              <span className="text-red-800 font-medium">Missing Evidence</span>
-              <span className="font-bold text-red-800">{missingSlots}</span>
-            </div>
-          </div>
-
-          {/* Statutory Guidance Tip */}
-          <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 text-xs text-blue-900 space-y-1.5">
-            <div className="flex items-center gap-1.5 font-bold">
-              <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-              <span>Next Step in Flow</span>
-            </div>
-            <p className="text-[11px] text-blue-800 leading-relaxed">
-              Attach compliant PDF, Word, or image evidence to each missing slot before running the 10MB master dossier assembly compiler.
-            </p>
-            <button
-              type="button"
-              onClick={() => setActiveWorkspaceTab("ASSEMBLY_CENTER")}
-              className="mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-blue-700 transition-colors"
-            >
-              <BookOpenCheck className="h-3.5 w-3.5" />
-              <span>Open Assembly Center</span>
-            </button>
-          </div>
-        </aside>
-      </div>
+      {/* Horizontal Journey Bar (Shown in Guided Filing Steps mode) */}
+      {activeWorkspaceTab === "CHECKLIST" && (
+        <HorizontalJourneyBar
+          entities={entities}
+          activeEntity={activeEntity}
+          onSelectSlot={(slotId) => setActiveSlotId(slotId)}
+        />
       )}
+
+      {/* Main Split Area: Spacious Center Action Canvas + Collapsible Right Guide Drawer */}
+      <div className="flex flex-1 overflow-hidden">
+        {activeWorkspaceTab === "PORTAL_FIELDS" ? (
+          <main className="flex-1 overflow-y-auto bg-slate-50 p-6 lg:p-8">
+            <div className="mx-auto max-w-5xl">
+              <PortalFieldsTab
+                submission={submission}
+                pathwayCode={pathwayCode}
+                deviceCategory={submission.device_category}
+                onNavigateToSlot={(slotId) => {
+                  setActiveSlotId(slotId);
+                  setActiveWorkspaceTab("CHECKLIST");
+                }}
+              />
+            </div>
+          </main>
+        ) : activeWorkspaceTab === "ASSEMBLY_CENTER" ? (
+          <main className="flex-1 overflow-y-auto bg-slate-50 p-6 lg:p-8">
+            <div className="mx-auto max-w-6xl">
+              <AssemblyCenterTab
+                submissionId={submissionId}
+                trackingCode={submission.tracking_code}
+                onNavigateToChecklist={() => setActiveWorkspaceTab("CHECKLIST")}
+              />
+            </div>
+          </main>
+        ) : (
+          <main className="flex-1 overflow-y-auto bg-slate-50 p-5 sm:p-8">
+            <div className="mx-auto max-w-3xl space-y-5">
+              {activeEntity ? (
+                <>
+                  {/* Compact Step Identity Banner (No Clutter) */}
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-900">
+                        {activeEntity.slot_title}
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {isGuideOpen
+                          ? "Complete this requirement below. See regulatory instructions on the right."
+                          : "Complete this requirement below, or click '? Open Guide' if you need regulatory help."}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0">
+                      {activeIsSatisfied ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Completed</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+                          Action Needed
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Form / Upload Action Canvas Only */}
+                  <SlotActionArea
+                    submission={submission}
+                    submissionId={submissionId}
+                    entity={activeEntity}
+                  />
+
+                  {/* Bottom Step-by-Step Navigation Bar */}
+                  <div className="flex items-center justify-between pt-2">
+                    <button
+                      type="button"
+                      disabled={activeIndex === 0}
+                      onClick={handlePrevStep}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                      <span>Previous Step</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleNextStep}
+                      className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
+                    >
+                      <span>
+                        {activeIndex < entities.length - 1
+                          ? "Next Step"
+                          : "Proceed to Master Assembly"}
+                      </span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-xs text-slate-500">
+                  No filing steps available for this submission.
+                </div>
+              )}
+            </div>
+          </main>
+        )}
+
+        {/* Collapsible Right Contextual Guide Rail */}
+        <RightGuideDrawer
+          isOpen={isGuideOpen}
+          onClose={() => toggleGuideDrawer(false)}
+          entity={activeWorkspaceTab === "CHECKLIST" ? activeEntity : null}
+          customTitle={
+            activeWorkspaceTab === "PORTAL_FIELDS"
+              ? "SUGAM Web-Form Entry Guide"
+              : activeWorkspaceTab === "ASSEMBLY_CENTER"
+              ? "Master Dossier & 10MB Assembly Guide"
+              : undefined
+          }
+          customWhatItIs={
+            activeWorkspaceTab === "PORTAL_FIELDS"
+              ? "Structured metadata values copied into the live SUGAM online portal tabs (Applicant Info, Device Details, Conditional Tech Specs)."
+              : activeWorkspaceTab === "ASSEMBLY_CENTER"
+              ? "Compiles your Fourth Schedule Device Master File (DMF) and Plant Master File (PMF) into paginated PDFs under 10.0 MB."
+              : undefined
+          }
+          customWhyNeeded={
+            activeWorkspaceTab === "PORTAL_FIELDS"
+              ? "Generic names, intended use, and shelf life entered here are reused automatically in generated pro-formas so everything matches word-for-word."
+              : activeWorkspaceTab === "ASSEMBLY_CENTER"
+              ? "CDSCO reviewers require continuous Bates pagination and a dynamic Table of Contents, while SUGAM enforces a strict 10.0 MB limit per upload."
+              : undefined
+          }
+        />
+      </div>
 
       {/* Delete Confirmation Modal */}
       <DeleteSubmissionModal

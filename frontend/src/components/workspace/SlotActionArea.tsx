@@ -91,11 +91,8 @@ export function SlotActionArea({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <h3 className="text-sm font-bold text-slate-900">
-            Statutory Fulfillment & Document Association
+            Provide Document for This Step
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Satisfy statutory requirements under CDSCO MDR 2017 via manual document ingestion or automated compilation.
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
