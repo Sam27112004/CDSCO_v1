@@ -232,6 +232,9 @@ export interface CDSCOApplicationFields {
 export interface Submission {
   id: string;
   application_definition_id: string;
+  pathway_code?: string;
+  pathway_title?: string;
+  device_family_name?: string;
   tracking_code: string;
   filing_modality: FilingModality;
   device_category: DeviceCategory;
@@ -245,6 +248,114 @@ export interface Submission {
   updated_at: string;
   entities?: SubmissionEntity[];
   evidence_documents?: EvidenceDocument[];
+}
+
+export type DossierType = "DMF" | "PMF";
+
+export interface ChapterManifestItem {
+  code: string;
+  dossier_type: DossierType;
+  chapter_number: string;
+  title: string;
+  statutory_citation: string;
+  level: number;
+  parent_code?: string | null;
+  order_index: number;
+  is_mandatory: boolean;
+  is_applicable: boolean;
+  applicability_reason: string;
+  description?: string | null;
+  default_bates_prefix: string;
+  satisfied: boolean;
+  attached_document_ids: string[];
+}
+
+export interface DossierManifestResponse {
+  dossier_type: DossierType;
+  dossier_title: string;
+  statutory_schedule: string;
+  total_chapters_count: number;
+  applicable_chapters_count: number;
+  satisfied_chapters_count: number;
+  chapters: ChapterManifestItem[];
+}
+
+export type JobStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+
+export type CompressionTier =
+  | "TIER_0_RAW"
+  | "TIER_1_LOSSLESS"
+  | "TIER_2_RASTER_DOWNSAMPLING"
+  | "TIER_3_STATUTORY_SPLIT";
+
+export interface AssemblyJobRequest {
+  bates_prefix?: string | null;
+  include_cover_toc?: boolean;
+  optimize_portal_threshold?: boolean;
+  force_split?: boolean;
+}
+
+export interface AssemblyJobAcceptedResponse {
+  job_id: string;
+  submission_id: string;
+  dossier_type: DossierType;
+  status: JobStatus;
+  job_type: string;
+  bates_prefix: string;
+  status_url: string;
+  created_at: string;
+}
+
+export interface DossierPartMetadata {
+  part_name: string;
+  filename: string;
+  storage_path: string;
+  file_size_bytes: number;
+  sha256_hash: string;
+  total_pages: number;
+  bates_start: string;
+  bates_end: string;
+  chapters_included: string[];
+  is_core: boolean;
+  is_under_threshold: boolean;
+  download_url?: string | null;
+}
+
+export interface CompressionStatsResponse {
+  dossier_type?: string | null;
+  dossier_title?: string | null;
+  statutory_schedule?: string | null;
+  stage?: string | null;
+  bates_prefix?: string | null;
+  bates_start?: string | null;
+  bates_end?: string | null;
+  total_pages: number;
+  file_size_bytes: number;
+  threshold_bytes: number;
+  threshold_percent: number;
+  bytes_saved: number;
+  compression_tier?: CompressionTier | null;
+  is_under_threshold: boolean;
+  is_split: boolean;
+  sha256_hash?: string | null;
+  chapters_included: string[];
+  toc_entries: Array<Record<string, unknown>>;
+  parts: DossierPartMetadata[];
+}
+
+export interface BackgroundJobResponse {
+  id: string;
+  submission_id: string;
+  job_type: string;
+  status: JobStatus;
+  progress_percent: number;
+  artifact_path?: string | null;
+  download_url?: string | null;
+  metadata_payload: Record<string, unknown>;
+  compression_stats: CompressionStatsResponse;
+  error_message?: string | null;
+  created_at: string;
+  completed_at?: string | null;
 }
 
 export interface ApplicationDefinition {

@@ -19,7 +19,7 @@ from app.models.application_definition import ApplicationDefinition
 from app.models.evidence import EvidenceLink
 from app.models.submission import Submission
 from app.models.submission_entity import SubmissionEntity
-from app.schemas.dossier import DossierType
+from app.schemas.dossier import DossierManifestResponse, DossierType
 from app.schemas.job import AssemblyJobAcceptedResponse, AssemblyJobRequest
 from app.schemas.submission import (
     SlotGenerateRequest,
@@ -30,6 +30,7 @@ from app.schemas.submission import (
     SubmissionUpdate,
 )
 from app.services.definition_service import definition_service
+from app.services.dossier_manifest import dossier_manifest_service
 from app.services.generator_service import (
     CompilationError,
     ContextResolutionError,
@@ -454,6 +455,55 @@ async def generate_slot_document(
         sha256_hash=metadata.get("sha256", ""),
         engine_used=metadata.get("engine", "engine1"),
         generated_at=evidence_doc.uploaded_at,
+    )
+
+
+@router.get(
+    "/{submission_id}/dossiers/{dossier_type}/manifest",
+    response_model=DossierManifestResponse,
+    summary="Resolve Fourth Schedule chapter manifest & attachment readiness for a dossier",
+)
+async def get_dossier_manifest(
+    submission_id: uuid.UUID = UrlPath(..., description="Target submission identifier"),
+    dossier_type: str = UrlPath(..., description="Dossier type ('DMF' or 'PMF')"),
+    db: AsyncSession = Depends(get_db),
+) -> DossierManifestResponse:
+    """Resolves active Fourth Schedule chapters for DMF or PMF, evaluating conditional
+
+    applicability predicates and mapping currently linked evidence documents.
+    """
+    try:
+        resolved_dossier_type = DossierType(dossier_type.strip().upper())
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported dossier type '{dossier_type}'. Must be 'DMF' or 'PMF'.",
+        ) from exc
+
+    stmt = (
+        select(Submission)
+        .where(Submission.id == submission_id)
+        .options(selectinload(Submission.evidence_links))
+    )
+    res = await db.execute(stmt)
+    submission = res.scalar_one_or_none()
+    if not submission:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Submission '{submission_id}' not found.",
+        )
+
+    satisfied_chapters: dict[str, list[str]] = {}
+    for link in submission.evidence_links or []:
+        if link.dossier_chapter:
+            satisfied_chapters.setdefault(link.dossier_chapter, []).append(
+                str(link.evidence_document_id)
+            )
+
+    return dossier_manifest_service.resolve_manifest(
+        dossier_type=resolved_dossier_type,
+        submission_context=submission.regulatory_context,
+        satisfied_chapters=satisfied_chapters,
     )
 
 

@@ -13,12 +13,14 @@ import {
   Trash2,
   Layers,
   FileText,
+  BookOpenCheck,
 } from "lucide-react";
 import { useSubmission, useDeleteSubmission } from "@/hooks/useSubmissions";
 import { ChecklistTree } from "@/components/workspace/ChecklistTree";
 import { GuidanceCard } from "@/components/workspace/GuidanceCard";
 import { SlotActionArea } from "@/components/workspace/SlotActionArea";
 import { PortalFieldsTab } from "@/components/workspace/PortalFieldsTab";
+import { AssemblyCenterTab } from "@/components/workspace/AssemblyCenterTab";
 import {
   PathwayBadge,
   RiskBadge,
@@ -33,7 +35,9 @@ export default function SubmissionWorkspacePage() {
   const { data: submission, isLoading, isError, error, refetch, isFetching } = useSubmission(submissionId);
   const deleteMutation = useDeleteSubmission();
 
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<"CHECKLIST" | "PORTAL_FIELDS">("CHECKLIST");
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<
+    "CHECKLIST" | "PORTAL_FIELDS" | "ASSEMBLY_CENTER"
+  >("CHECKLIST");
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const handleDeleteSubmission = async () => {
@@ -240,10 +244,32 @@ export default function SubmissionWorkspacePage() {
               Web Form
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveWorkspaceTab("ASSEMBLY_CENTER")}
+            className={`flex items-center gap-2 border-b-2 py-3 text-xs font-bold transition-colors ${
+              activeWorkspaceTab === "ASSEMBLY_CENTER"
+                ? "border-blue-600 text-blue-600"
+                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+            }`}
+          >
+            <BookOpenCheck className="h-4 w-4" />
+            <span>Master Dossier Assembly Center</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                activeWorkspaceTab === "ASSEMBLY_CENTER"
+                  ? "bg-blue-100 text-blue-800"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              Engine 2
+            </span>
+          </button>
         </div>
       </nav>
 
-      {/* Main Workspace Body: Portal Fields View OR Checklist Split View */}
+      {/* Main Workspace Body: Portal Fields, Assembly Center, OR Checklist Split View */}
       {activeWorkspaceTab === "PORTAL_FIELDS" ? (
         <div className="flex-1 overflow-y-auto bg-slate-50 p-6 lg:p-8">
           <div className="mx-auto max-w-6xl">
@@ -255,6 +281,16 @@ export default function SubmissionWorkspacePage() {
                 setActiveSlotId(slotId);
                 setActiveWorkspaceTab("CHECKLIST");
               }}
+            />
+          </div>
+        </div>
+      ) : activeWorkspaceTab === "ASSEMBLY_CENTER" ? (
+        <div className="flex-1 overflow-y-auto bg-slate-50 p-6 lg:p-8">
+          <div className="mx-auto max-w-7xl">
+            <AssemblyCenterTab
+              submissionId={submissionId}
+              trackingCode={submission.tracking_code}
+              onNavigateToChecklist={() => setActiveWorkspaceTab("CHECKLIST")}
             />
           </div>
         </div>
@@ -359,6 +395,14 @@ export default function SubmissionWorkspacePage() {
             <p className="text-[11px] text-blue-800 leading-relaxed">
               Attach compliant PDF, Word, or image evidence to each missing slot before running the 10MB master dossier assembly compiler.
             </p>
+            <button
+              type="button"
+              onClick={() => setActiveWorkspaceTab("ASSEMBLY_CENTER")}
+              className="mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-blue-700 transition-colors"
+            >
+              <BookOpenCheck className="h-3.5 w-3.5" />
+              <span>Open Assembly Center</span>
+            </button>
           </div>
         </aside>
       </div>

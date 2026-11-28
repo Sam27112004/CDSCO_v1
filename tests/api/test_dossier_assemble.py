@@ -57,6 +57,18 @@ async def test_assemble_dmf_dossier_returns_202_and_executes_background_job(asyn
     )
     assert link_res.status_code == 201
 
+    # 2b. Verify GET /dossiers/DMF/manifest reflects attached chapter evidence
+    man_res = await async_client.get(
+        f"/api/v1/submissions/{submission_id}/dossiers/DMF/manifest"
+    )
+    assert man_res.status_code == 200
+    man_data = man_res.json()
+    assert man_data["dossier_type"] == "DMF"
+    assert man_data["satisfied_chapters_count"] >= 1
+    ch1 = next(c for c in man_data["chapters"] if c["code"] == "DMF_1_0")
+    assert ch1["satisfied"] is True
+    assert doc_id in ch1["attached_document_ids"]
+
     # 3. Call POST /api/v1/submissions/{id}/dossiers/DMF/assemble
     asm_res = await async_client.post(
         f"/api/v1/submissions/{submission_id}/dossiers/DMF/assemble",

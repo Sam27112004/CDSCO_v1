@@ -24,6 +24,7 @@ export interface PdfViewerModalProps {
   pageCount?: number;
   sha256?: string;
   slotId?: string;
+  streamUrlOverride?: string;
 }
 
 export function PdfViewerModal({
@@ -36,6 +37,7 @@ export function PdfViewerModal({
   pageCount,
   sha256,
   slotId,
+  streamUrlOverride,
 }: PdfViewerModalProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoadingStream, setIsLoadingStream] = useState(true);
@@ -66,7 +68,7 @@ export function PdfViewerModal({
 
   if (!isOpen) return null;
 
-  const streamUrl = `/api/v1/evidence/${documentId}/stream`;
+  const streamUrl = streamUrlOverride || `/api/v1/evidence/${documentId}/stream`;
 
   const copySha256 = () => {
     if (!sha256) return;
