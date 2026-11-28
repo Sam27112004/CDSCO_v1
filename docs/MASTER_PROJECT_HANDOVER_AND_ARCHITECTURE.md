@@ -4,7 +4,7 @@
 > **Document Status:** Active Master Engineering Guide & Knowledge Transfer  
 > **Target Audience:** Incoming Software Engineers, System Architects, Regulatory Affairs Specialists, and Project Reviewers  
 > **Regulatory Basis:** India Medical Device Rules, 2017 (MDR 2017) as amended under the Drugs & Cosmetics Act, 1940  
-> **Last Updated:** November 2026 (Phase 2 Active - Tasks 2.1 & 2.2 Complete, 181 Automated Tests Passing)
+> **Last Updated:** November 2026 (Phase 2 100% Complete — Engine 1, Engine 2 & Guided UI/UX Rework; 218 Backend Tests)
 
 ---
 
@@ -53,11 +53,12 @@ The platform is organized into three decoupled, complementary engines:
 |                                                                                                    |
 |  [ FRONTEND: Next.js 14 / TypeScript / Tailwind CSS / React Hook Form / Zod / React Query ]        |
 |     |                                                                                              |
-|     +---> Portfolio Dashboard (Submissions, Status, Metrics)                                      |
-|     +---> Statutory Setup Wizard (Pathway, Modality, Risk Constraints, Organizational Profiles)    |
-|     +---> Entity Workspace (Split-Pane Checklist Tree, Guidance Card, Dual Fulfillment Toggle)    |
-|     +---> Dynamic Form Renderer (Guided Questionnaire for Engine 1 Documents)                     |
-|     +---> In-Browser PDF.js Viewer (RFC 7233 Byte-Range Streaming, SHA-256 Inspection)             |
+|     +---> Submissions Dashboard (Summary Strip, Plain-Language Stage Table, Start Guided Filing)    |
+|     +---> 6-Question Onboarding Questionnaire (/submissions/new, Smart Constraints, Profile Cards) |
+|     +---> Clean Journey Workspace (Horizontal Top Journey Bar, Form Canvas, Right Guide Drawer)     |
+|     +---> Split / One-Page Forms (DynamicFormRenderer & PortalFieldsTab with Lock & Advance)        |
+|     +---> Chapter-by-Chapter Assembly Center (DMF/PMF Journey Bar, Bates Config, 10MB Gauge)        |
+|     +---> Evidence Vault & PDF.js Viewer (Single-Click Slot Reuse, RFC 7233 Byte-Range Stream)    |
 |                                                                                                    |
 +----------------------------------------------------------------------------------------------------+
                                                | (REST API via HTTP / JSON)
@@ -359,7 +360,7 @@ In `backend/app/services/generator_service.py`:
 
 ## 7. Master Dossier Assembly Engine (Engine 2)
 
-*(Engine 2 implementation begins in Task 2.3 & Task 2.4)*
+Engine 2 is implemented across `assembly_service.py`, `dossier_manifest.py`, `pdf_compressor.py`, and `job_runner.py`, exposed asynchronously via `POST /api/v1/submissions/{id}/dossiers/{type}/assemble` and `GET /api/v1/jobs/{job_id}`, and operated through the Chapter-by-Chapter `AssemblyCenterTab` UI.
 
 ### 7.1 Objective: Assembling Master Dossiers
 While Engine 1 generates discrete statutory letters, Engine 2 aggregates hundreds of disparate documents into the unified master dossiers required by CDSCO:
@@ -438,8 +439,10 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │   ├── app/
 │   │   ├── api/v1/                        # RESTful API Route Handlers
 │   │   │   ├── evidence.py                # File upload, streaming, and linking endpoints
+│   │   │   ├── jobs.py                    # Asynchronous assembly job polling & download endpoints
 │   │   │   ├── profiles.py                # Applicant & Manufacturer profile management
-│   │   │   └── submissions.py             # Submissions CRUD and slot generation endpoints
+│   │   │   ├── router.py                  # Aggregated API v1 router
+│   │   │   └── submissions.py             # Submissions CRUD, slot generation, & dossier assembly
 │   │   ├── core/
 │   │   │   ├── config.py                  # Pydantic BaseSettings (env, database URL, limits)
 │   │   │   └── database.py                # Async engine & sessionmaker (PostgreSQL)
@@ -449,28 +452,42 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │   │   │       └── form_md_7.json         # 48 slots for Domestic Class C/D Manufacturing
 │   │   ├── models/                        # SQLAlchemy 2.0 Declarative Models
 │   │   │   ├── application_definition.py  # Regulatory form definitions & blueprints
-│   │   │   ├── background_job.py          # Asynchronous job tracking (assembly)
 │   │   │   ├── base.py                    # Base declarative class with UUIDMixin
-│   │   │   ├── evidence_document.py       # Vault binary files & extracted metadata
-│   │   │   ├── evidence_link.py           # Slot-to-document associations
+│   │   │   ├── evidence.py                # EvidenceDocument & EvidenceLink vault models
+│   │   │   ├── job.py                     # BackgroundJob tracking for async assembly
 │   │   │   ├── profile.py                 # Reusable corporate profiles
 │   │   │   ├── submission.py              # Parent submission model
 │   │   │   ├── submission_entity.py       # Tracked checklist slots
-│   │   │   └── validation_issue.py        # Statutory pre-flight validation findings
+│   │   │   └── validation.py              # Statutory pre-flight validation findings
 │   │   ├── schemas/                       # Pydantic V2 Request & Response Schemas
-│   │   │   ├── evidence.py                # Upload & stream schemas
+│   │   │   ├── context.py                 # Regulatory context & portal field schemas
+│   │   │   ├── definition.py              # Blueprint definition response schemas
+│   │   │   ├── dossier.py                 # Dossier manifest & assembly configuration schemas
+│   │   │   ├── evidence.py                # Upload, link, & stream schemas
+│   │   │   ├── health.py                  # Health probe schema
+│   │   │   ├── job.py                     # Async job status & compression stats schemas
 │   │   │   ├── profile.py                 # Profile CRUD schemas
 │   │   │   └── submission.py              # Submission & slot generation schemas
 │   │   ├── services/                      # Core Business Logic Services
+│   │   │   ├── assembly_service.py        # Engine 2 two-pass Bates assembly, TOC, & PDF merge
 │   │   │   ├── definition_service.py      # Blueprint loading & DSL rule evaluation
 │   │   │   ├── document_converter.py      # DOCX & Image to PDF conversion
-│   │   │   ├── evidence_service.py        # Vault ingestion, SHA-256, PyMuPDF inspection
+│   │   │   ├── dossier_manifest.py        # Fourth Schedule DMF/PMF chapter resolver
 │   │   │   ├── generator_service.py       # Engine 1 Jinja2/WeasyPrint/docxtpl generator
-│   │   │   └── storage.py                 # StorageProvider abstract base, Local & S3
+│   │   │   ├── job_runner.py              # BackgroundTasks worker orchestration
+│   │   │   ├── pdf_compressor.py          # 3-tier 10MB SUGAM downsampling & split strategy
+│   │   │   ├── pdf_inspector.py           # PyMuPDF stream & dimension inspection
+│   │   │   ├── rules_engine.py            # Declarative applicability predicate evaluator
+│   │   │   └── storage/                   # Pluggable StorageProvider package
+│   │   │       ├── base.py                # Abstract storage interface
+│   │   │       ├── checksum.py            # Streaming SHA-256 checksum utilities
+│   │   │       ├── local.py               # LocalStorageProvider
+│   │   │       └── s3.py                  # S3StorageProvider (boto3)
 │   │   ├── templates/                     # Statutory Jinja2 & Word Templates
 │   │   │   ├── _base_statutory.html       # Shared A4 print stylesheet
 │   │   │   ├── covering_letter.html       # Slot 1.0 Statutory Covering Letter
 │   │   │   ├── declaration_of_conformity.html # Slot 8.3 Manufacturer DoC
+│   │   │   ├── dossier_cover_toc.html     # Engine 2 Dossier Cover Page & Dynamic TOC
 │   │   │   ├── essential_principles.html  # Slot 10.8 Essential Principles 15-Clause Matrix
 │   │   │   ├── fifth_schedule_undertaking.html # Slot 7.1 Domestic QMS Undertaking
 │   │   │   ├── non_commercial_undertaking.html # Slot 10.13 Non-Commercial Undertaking
@@ -484,31 +501,40 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │   ├── src/
 │   │   ├── app/                           # Next.js App Router Pages
 │   │   │   ├── layout.tsx                 # Root layout with QueryProvider & Navbar
-│   │   │   ├── page.tsx                   # Portfolio Dashboard (application list, metrics)
+│   │   │   ├── page.tsx                   # Submissions Dashboard (summary strip, stage table)
 │   │   │   └── submissions/
-│   │   │       ├── new/page.tsx           # 3-Step Statutory Setup Wizard
-│   │   │       └── [id]/page.tsx          # Main Split-Screen Submission Workspace
+│   │   │       ├── new/page.tsx           # 6-Question Plain-Language Onboarding Questionnaire
+│   │   │       └── [id]/page.tsx          # Focused Clean Journey Workspace (Journey + Guide)
 │   │   ├── components/                    # Reusable React Components
-│   │   │   ├── layout/                    # Navbar and topbar navigation
+│   │   │   ├── layout/                    # Navbar and global top navigation
 │   │   │   ├── submissions/               # Status badges, deletion modals
 │   │   │   └── workspace/                 # Workspace-specific components
-│   │   │       ├── ChecklistTree.tsx      # Left pane: 36-48 slot interactive checklist tree
-│   │   │       ├── DynamicFormRenderer.tsx # Engine 1 Guided Questionnaire component
+│   │   │       ├── AssemblyCenterTab.tsx  # Chapter-by-Chapter DMF/PMF Builder & 10MB Assembly
+│   │   │       ├── ChecklistTree.tsx      # Legacy Phase 1 checklist tree (superseded by Journey Bar)
+│   │   │       ├── DynamicFormRenderer.tsx # Engine 1 Split Sub-Part Questionnaire + View Toggle
+│   │   │       ├── EvidenceVaultTab.tsx   # Linked-document Evidence Vault & cross-slot reuse
 │   │   │       ├── FileUploadDropzone.tsx # Drag-and-drop vault ingestion dropzone
-│   │   │       ├── GuidanceCard.tsx       # 8-point regulatory guidance panel
+│   │   │       ├── GuidanceCard.tsx       # Legacy guidance card (superseded by RightGuideDrawer)
+│   │   │       ├── HorizontalJourneyBar.tsx # Top stage journey stepper + Jump-to-Step popover
 │   │   │       ├── PdfViewerModal.tsx     # In-browser zero-dependency PDF viewer
-│   │   │       ├── PortalFieldsTab.tsx    # CDSCO SUGAM form fields & specifications tab
-│   │   │       └── SlotActionArea.tsx     # Dual Fulfillment Toggle (Upload vs Generate)
+│   │   │       ├── PortalFieldsTab.tsx    # SUGAM Web-Form Split Sub-Parts + Guide Sync
+│   │   │       ├── RightGuideDrawer.tsx   # Collapsible contextual regulatory guide rail
+│   │   │       ├── SlotActionArea.tsx     # Dual Fulfillment Toggle + Vault Reuse Picker
+│   │   │       └── ThresholdGauge.tsx     # 10.0 MB SUGAM threshold visual gauge
 │   │   ├── hooks/                         # Custom React Query Hooks
+│   │   │   ├── useDossierAssembly.ts      # Engine 2 manifest, trigger, & job polling hooks
 │   │   │   ├── useEvidence.ts             # Upload, link, and unlink mutations
+│   │   │   ├── useHealth.ts               # Backend API health status probe hook
 │   │   │   ├── useProfiles.ts             # Profile fetching hooks
 │   │   │   ├── useSlotGeneration.ts       # Engine 1 generation mutation hook
 │   │   │   └── useSubmissions.ts          # Submission CRUD and live query hooks
 │   │   ├── lib/                           # Utility Libraries
 │   │   │   ├── api-client.ts              # Type-safe fetch client with ApiError handling
-│   │   │   └── form-schemas.ts            # Zod validation schemas for all 7 templates
+│   │   │   ├── evidence-vault.ts          # Linked document deduplication & chapter helpers
+│   │   │   ├── form-schemas.ts            # Zod validation schemas for all 7 templates
+│   │   │   └── utils.ts                   # Shared formatting utilities
 │   │   └── types/                         # TypeScript Domain Model Declarations
-│   │       └── regulatory.ts              # Submissions, entities, profiles, context types
+│   │       └── regulatory.ts              # Submissions, entities, dossier, job, & context types
 │   ├── package.json                       # Next.js, React Hook Form, Zod, TanStack dependencies
 │   └── tailwind.config.ts                 # Tailwind design system configuration
 │
@@ -517,7 +543,8 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │   ├── technical_reference/               # Formal Engineering Specifications (01 through 08)
 │   ├── 01_PROJECT_CONCEPT_AND_VISION.md   # High-level business pitch & vision
 │   ├── 02_USER_REQUIREMENTS_AND_CAPABILITIES.md # Personas & Jobs-to-be-Done
-│   ├── 03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md # Screen wireframes & user flows
+│   ├── 03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md # Original Phase 1 baseline wireframes
+│   ├── 03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md # Revised Guided Journey UI/UX baseline
 │   ├── 04_CONCEPTUAL_SYSTEM_DESIGN.md     # Pre-implementation architectural blueprints
 │   ├── 05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md # Comparative form matrices
 │   ├── MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md # THIS MASTER DOCUMENT
@@ -527,22 +554,36 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 ├── storage/                               # Local file vault (created dynamically)
 │   └── submissions/{submission_id}/       # Organized directories of uploaded/generated files
 │
-├── tests/                                 # Automated Test Suite (181 Tests)
+├── tests/                                 # Automated Test Suite (218 Backend Tests)
 │   ├── api/                               # Integration API endpoint tests (FastAPI + httpx)
+│   │   ├── test_dossier_assemble.py       # Engine 2 assembly trigger & download tests
 │   │   ├── test_evidence_link.py          # Evidence linking & unlinking tests
 │   │   ├── test_evidence_stream.py        # RFC 7233 byte-range streaming tests
 │   │   ├── test_evidence_upload.py        # Multipart upload & conversion tests
+│   │   ├── test_jobs.py                   # Async background job polling API tests
 │   │   ├── test_profiles.py               # Profile CRUD tests
 │   │   ├── test_slot_generate.py          # Engine 1 POST generation API tests
 │   │   └── test_submissions.py           # Submissions CRUD & blueprint instantiation
 │   └── unit/                              # Unit tests for domain logic & document engines
+│       ├── test_assembly_service.py       # Engine 2 Bates assembly & bookmark unit tests
+│       ├── test_checksum.py               # SHA-256 digest stream tests
+│       ├── test_config.py                 # Application configuration tests
 │       ├── test_covering_letter_template.py # Covering letter Jinja2 compilation
 │       ├── test_declaration_of_conformity_template.py # DoC template compilation
 │       ├── test_definition_service.py     # Blueprint loading & DSL rules
+│       ├── test_document_converter.py     # Image & DOCX conversion unit tests
+│       ├── test_dossier_manifest.py       # Fourth Schedule chapter resolver tests
 │       ├── test_essential_principles_template.py # Essential principles 15 clauses
 │       ├── test_fee_challan_template.py   # BharatKosh TR-6 fee calculations
+│       ├── test_fixtures.py               # Blueprint JSON schema integrity tests
 │       ├── test_generator_service.py      # GeneratorService execution & fallbacks
+│       ├── test_health.py                 # Health endpoint schema test
+│       ├── test_job_runner.py             # Async job lifecycle execution tests
+│       ├── test_models.py                 # ORM model structure tests
+│       ├── test_pdf_compressor.py         # 3-tier 10MB compression & split unit tests
+│       ├── test_pdf_inspector.py          # PyMuPDF stream inspector tests
 │       ├── test_power_of_attorney_template.py # Word docxtpl PoA compilation
+│       ├── test_rules_engine.py           # Applicability predicate DSL tests
 │       ├── test_storage.py                # LocalStorageProvider file ops
 │       └── test_undertakings_template.py  # Non-commercial & Fifth Schedule templates
 │
@@ -611,12 +652,12 @@ Open `http://localhost:3000` in your web browser.
 
 Every change to the codebase must pass all automated test suites before committing:
 
-**1. Backend Automated Pytest Suite (181 Tests):**
+**1. Backend Automated Pytest Suite (218 Tests — requires PostgreSQL running on port 5433 for API tests):**
 ```powershell
 # Run from repository root:
 backend\.venv\Scripts\pytest -q
 ```
-*Expected Output:* `181 passed in ~6.0s`.
+*Expected Output (with PostgreSQL container running on port 5433):* `218 passed`.
 
 **2. Frontend TypeScript & Linting Checks:**
 ```powershell
@@ -651,7 +692,8 @@ The project includes exhaustive documentation covering all aspects from business
 ### 10.1 Business & Presentation Suite (`docs/`)
 - [01_PROJECT_CONCEPT_AND_VISION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/01_PROJECT_CONCEPT_AND_VISION.md): The executive vision, business case, core pain points in Indian medical device licensing, platform overview, and ROI.
 - [02_USER_REQUIREMENTS_AND_CAPABILITIES.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/02_USER_REQUIREMENTS_AND_CAPABILITIES.md): Detailed user personas (Authorized Indian Agent, Foreign Legal Manufacturer, Lead RA Specialist), user stories, and Jobs-to-be-Done (JTBD).
-- [03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md): Complete UI wireframe walkthroughs for the Portfolio Dashboard, 3-Step Setup Wizard, Split-Screen Entity Workspace, DMF Tree, Evidence Vault, and SUGAM Handoff Center.
+- [03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md): Initial Phase 1 UI wireframe specification (Portfolio Dashboard, 3-Step Setup Wizard, Split-Screen Entity Workspace).
+- [03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md): **Revised Active UI/UX Baseline** — Questionnaire-first onboarding, Clean Journey Workspace (Horizontal Top Journey Bar + Collapsible Right Guide Drawer), Split Step-by-Step Sub-Parts + One-Page Toggle, Chapter-by-Chapter DMF/PMF Builder, and Linked Evidence Vault.
 - [04_CONCEPTUAL_SYSTEM_DESIGN.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/04_CONCEPTUAL_SYSTEM_DESIGN.md): Conceptual architectural models created during product inception: data components, conditional checklist trees, and pre-submission checks.
 - [05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md): Detailed comparative regulatory matrices across all 7 MDR 2017 application streams, statutory checklists, and Fourth Schedule DMF/PMF structures.
 
