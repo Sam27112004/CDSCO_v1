@@ -7,6 +7,9 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
+from app.schemas.dossier import DossierType
+
+
 class JobStatus(str, Enum):
     """Lifecycle states of an asynchronous background job."""
 
@@ -77,3 +80,16 @@ class BackgroundJobResponse(BaseModel):
     error_message: Optional[str] = None
     created_at: datetime
     completed_at: Optional[datetime] = None
+
+
+class AssemblyJobAcceptedResponse(BaseModel):
+    """202 Accepted response payload returned when dossier assembly is queued."""
+
+    job_id: uuid.UUID = Field(description="Unique identifier of the queued BackgroundJob")
+    submission_id: uuid.UUID = Field(description="Target submission workspace identifier")
+    dossier_type: DossierType = Field(description="Dossier type being compiled (DMF or PMF)")
+    status: str = Field(default=JobStatus.PENDING.value, description="Initial job lifecycle status")
+    job_type: str = Field(default=JobType.DOSSIER_ASSEMBLY.value, description="Job category")
+    bates_prefix: str = Field(description="Assigned continuous Bates prefix")
+    status_url: str = Field(description="Polling endpoint URL for tracking progress and compression stats")
+    created_at: datetime = Field(description="Timestamp when job was queued")

@@ -99,7 +99,7 @@
 
 ### Task 2.5: Assembly Console UI & Asynchronous Job Status
 - [x] **2.5.1:** Configure FastAPI `BackgroundTasks` / worker runner for non-blocking assembly execution.
-- [ ] **2.5.2:** Build `POST /api/v1/submissions/{id}/dossiers/{type}/assemble` returning 202 Accepted `{ job_id }`.
+- [x] **2.5.2:** Build `POST /api/v1/submissions/{id}/dossiers/{type}/assemble` returning 202 Accepted `{ job_id }`.
 - [ ] **2.5.3:** Build `GET /api/v1/jobs/{job_id}` endpoint for polling assembly status and compression stats.
 - [ ] **2.5.4:** Build Assembly Center view in Next.js with chapter tree, Bates configuration, and 10MB Threshold Gauge.
 

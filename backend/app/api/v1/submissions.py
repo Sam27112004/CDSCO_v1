@@ -8,7 +8,7 @@ import random
 import uuid
 from typing import List
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Path as UrlPath, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Path as UrlPath, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -19,6 +19,8 @@ from app.models.application_definition import ApplicationDefinition
 from app.models.evidence import EvidenceLink
 from app.models.submission import Submission
 from app.models.submission_entity import SubmissionEntity
+from app.schemas.dossier import DossierType
+from app.schemas.job import AssemblyJobAcceptedResponse, AssemblyJobRequest
 from app.schemas.submission import (
     SlotGenerateRequest,
     SlotGenerateResponse,
@@ -34,6 +36,7 @@ from app.services.generator_service import (
     TemplateNotFoundError,
     generator_service,
 )
+from app.services.job_runner import job_runner, run_dossier_assembly_job
 from app.services.storage import StorageProvider, get_storage_provider
 
 router = APIRouter(prefix="/submissions", tags=["Submissions"])
@@ -451,4 +454,67 @@ async def generate_slot_document(
         sha256_hash=metadata.get("sha256", ""),
         engine_used=metadata.get("engine", "engine1"),
         generated_at=evidence_doc.uploaded_at,
+    )
+
+
+@router.post(
+    "/{submission_id}/dossiers/{dossier_type}/assemble",
+    response_model=AssemblyJobAcceptedResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Queue asynchronous master dossier assembly job (Engine 2)",
+)
+async def assemble_dossier(
+    background_tasks: BackgroundTasks,
+    submission_id: uuid.UUID = UrlPath(..., description="Target submission identifier"),
+    dossier_type: str = UrlPath(..., description="Dossier type ('DMF' or 'PMF')"),
+    payload: AssemblyJobRequest = Body(default_factory=AssemblyJobRequest),
+    db: AsyncSession = Depends(get_db),
+) -> AssemblyJobAcceptedResponse:
+    """Queues a non-blocking Master Dossier (DMF or PMF) compilation & 10MB optimization job.
+
+    Immediately returns `202 Accepted` with `{ job_id }` while FastAPI `BackgroundTasks`
+    executes Two-Pass Bates Stamping, Cover/TOC synthesis, and the 3-tier 10MB optimization
+    cascade asynchronously.
+    """
+    try:
+        resolved_dossier_type = DossierType(dossier_type.strip().upper())
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported dossier type '{dossier_type}'. Must be 'DMF' or 'PMF'.",
+        ) from exc
+
+    submission = await db.get(Submission, submission_id)
+    if not submission:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Submission '{submission_id}' not found.",
+        )
+
+    job = await job_runner.create_assembly_job(
+        db=db,
+        submission_id=submission_id,
+        dossier_type=resolved_dossier_type,
+        bates_prefix=payload.bates_prefix,
+        include_cover_toc=payload.include_cover_toc,
+        optimize_portal_threshold=payload.optimize_portal_threshold,
+        force_split=payload.force_split,
+    )
+
+    background_tasks.add_task(run_dossier_assembly_job, job.id)
+
+    bates_prefix = (job.metadata_payload or {}).get(
+        "bates_prefix",
+        "DMF" if resolved_dossier_type == DossierType.DMF else "PMF",
+    )
+
+    return AssemblyJobAcceptedResponse(
+        job_id=job.id,
+        submission_id=submission_id,
+        dossier_type=resolved_dossier_type,
+        status=job.status,
+        job_type=job.job_type,
+        bates_prefix=bates_prefix,
+        status_url=f"/api/v1/jobs/{job.id}",
+        created_at=job.created_at,
     )

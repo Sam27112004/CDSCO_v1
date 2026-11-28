@@ -704,7 +704,7 @@ The project follows a strict 3-Phase sequential workflow:
   - [x] Tier 3 Statutory Split Strategy (Core Technical Dossier $\le 5\text{MB}$ + discrete Annexures $\le 10\text{MB}$) (Task 2.4.3)
 - [ ] **Task 2.5: Assembly Console UI & Asynchronous Job Status**
   - [x] Configure FastAPI `BackgroundTasks` runner for non-blocking assembly (Task 2.5.1)
-  - [ ] Build `POST /api/v1/submissions/{id}/dossiers/{type}/assemble` (returns 202 Accepted `{ job_id }`) (Task 2.5.2)
+  - [x] Build `POST /api/v1/submissions/{id}/dossiers/{type}/assemble` (returns 202 Accepted `{ job_id }`) (Task 2.5.2)
   - [ ] Build `GET /api/v1/jobs/{job_id}` polling endpoint for progress & compression stats (Task 2.5.3)
   - [ ] Build Assembly Center UI view in Next.js (chapter tree, Bates config, 10MB threshold gauge) (Task 2.5.4)
 - [ ] **Task 2.6: UI/UX Rework**
@@ -724,4 +724,4 @@ The project follows a strict 3-Phase sequential workflow:
 
 This document, combined with the detailed technical specifications in [`docs/technical_reference/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/technical_reference) and the automated test suite in [`tests/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/tests/), provides complete architectural, regulatory, and technical self-sufficiency.
 
-Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.5.2 (`POST /api/v1/submissions/{id}/dossiers/{type}/assemble` returning 202 Accepted `{ job_id }`)** with zero ambiguity.
+Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.5.3 (`GET /api/v1/jobs/{job_id}` endpoint for polling assembly status and compression stats)** with zero ambiguity.
