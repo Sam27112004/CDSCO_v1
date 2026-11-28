@@ -14,6 +14,12 @@ import {
 } from "lucide-react";
 import { SubmissionEntity } from "@/types/regulatory";
 
+export interface ConnectedSlotGuideItem {
+  slotId: string;
+  label: string;
+  isReady?: boolean;
+}
+
 export interface RightGuideDrawerProps {
   isOpen: boolean;
   onClose: () => void;
@@ -21,7 +27,11 @@ export interface RightGuideDrawerProps {
   customTitle?: string;
   customWhatItIs?: string;
   customWhyNeeded?: string;
+  customCitation?: string;
+  customSugamLocation?: string;
   customTips?: string[];
+  customConnectedSlots?: ConnectedSlotGuideItem[];
+  onNavigateToSlot?: (slotId: string) => void;
 }
 
 export function RightGuideDrawer({
@@ -31,11 +41,17 @@ export function RightGuideDrawer({
   customTitle,
   customWhatItIs,
   customWhyNeeded,
+  customCitation,
+  customSugamLocation,
   customTips,
+  customConnectedSlots,
+  onNavigateToSlot,
 }: RightGuideDrawerProps) {
   if (!isOpen) return null;
 
   const guidance = entity?.guidance;
+  const citation = customCitation || guidance?.official_citation;
+  const sugamLocation = customSugamLocation || guidance?.target_sugam_location;
   const mandatoryInclusions = guidance?.mandatory_inclusions || [];
   const criticalPitfalls = guidance?.critical_pitfalls || customTips || [];
 
@@ -65,10 +81,10 @@ export function RightGuideDrawer({
           <h3 className="text-sm font-bold text-slate-900">
             {customTitle || entity?.slot_title || "Contextual Guidance"}
           </h3>
-          {guidance?.official_citation && (
+          {citation && (
             <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800">
               <Scale className="h-3 w-3 text-blue-600" />
-              <span>{guidance.official_citation}</span>
+              <span>{citation}</span>
             </div>
           )}
         </div>
@@ -107,42 +123,97 @@ export function RightGuideDrawer({
             </div>
 
             {/* Issuer / Validity / SUGAM Tab */}
-            {guidance && (
+            {(guidance || sugamLocation) && (
               <div className="space-y-2">
-                <div className="flex items-start gap-2 rounded-lg border border-slate-200 p-2.5">
-                  <Building className="h-3.5 w-3.5 text-blue-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                      Who Issues It
-                    </span>
-                    <span className="font-semibold text-slate-800">
-                      {guidance.who_issues || "Manufacturer / Authority"}
-                    </span>
-                  </div>
-                </div>
+                {guidance && (
+                  <>
+                    <div className="flex items-start gap-2 rounded-lg border border-slate-200 p-2.5">
+                      <Building className="h-3.5 w-3.5 text-blue-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                          Who Issues It
+                        </span>
+                        <span className="font-semibold text-slate-800">
+                          {guidance.who_issues || "Manufacturer / Authority"}
+                        </span>
+                      </div>
+                    </div>
 
-                <div className="flex items-start gap-2 rounded-lg border border-slate-200 p-2.5">
-                  <Calendar className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                      Validity Requirement
-                    </span>
-                    <span className="font-semibold text-slate-800">
-                      {guidance.validity_period || "Valid on filing date"}
-                    </span>
-                  </div>
-                </div>
+                    <div className="flex items-start gap-2 rounded-lg border border-slate-200 p-2.5">
+                      <Calendar className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                          Validity Requirement
+                        </span>
+                        <span className="font-semibold text-slate-800">
+                          {guidance.validity_period || "Valid on filing date"}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                )}
 
-                <div className="flex items-start gap-2 rounded-lg border border-slate-200 p-2.5">
-                  <ExternalLink className="h-3.5 w-3.5 text-indigo-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                      SUGAM Portal Location
-                    </span>
-                    <span className="font-semibold text-slate-800">
-                      {guidance.target_sugam_location || "Technical Docs Upload"}
-                    </span>
+                {sugamLocation && (
+                  <div className="flex items-start gap-2 rounded-lg border border-slate-200 p-2.5">
+                    <ExternalLink className="h-3.5 w-3.5 text-indigo-600 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                        SUGAM Portal Location
+                      </span>
+                      <span className="font-semibold text-slate-800">
+                        {sugamLocation}
+                      </span>
+                    </div>
                   </div>
+                )}
+              </div>
+            )}
+
+            {/* Connected Evidence Slots (used in Portal Fields & Dossier Sync) */}
+            {customConnectedSlots && customConnectedSlots.length > 0 && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                  Connected Evidence Slots
+                </div>
+                <div className="space-y-1.5">
+                  {customConnectedSlots.map((slot) => (
+                    <div
+                      key={slot.slotId}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-blue-100 bg-white px-2.5 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                            Slot {slot.slotId}
+                          </span>
+                          {typeof slot.isReady === "boolean" && (
+                            <span
+                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                                slot.isReady
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : "bg-amber-100 text-amber-700"
+                              }`}
+                            >
+                              {slot.isReady ? "Ready" : "Pending"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-medium text-slate-700 truncate mt-0.5">
+                          {slot.label}
+                        </p>
+                      </div>
+                      {onNavigateToSlot && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigateToSlot(slot.slotId)}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-100 transition-colors"
+                        >
+                          <span>Open</span>
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

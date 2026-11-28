@@ -19,7 +19,7 @@ import { useSubmission, useDeleteSubmission } from "@/hooks/useSubmissions";
 import { HorizontalJourneyBar, isEntitySatisfied } from "@/components/workspace/HorizontalJourneyBar";
 import { RightGuideDrawer } from "@/components/workspace/RightGuideDrawer";
 import { SlotActionArea } from "@/components/workspace/SlotActionArea";
-import { PortalFieldsTab } from "@/components/workspace/PortalFieldsTab";
+import { PortalFieldsTab, PortalGuideMetadata } from "@/components/workspace/PortalFieldsTab";
 import { AssemblyCenterTab } from "@/components/workspace/AssemblyCenterTab";
 import {
   PathwayBadge,
@@ -41,6 +41,7 @@ export default function SubmissionWorkspacePage() {
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<
     "CHECKLIST" | "PORTAL_FIELDS" | "ASSEMBLY_CENTER"
   >("CHECKLIST");
+  const [portalGuide, setPortalGuide] = useState<PortalGuideMetadata | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // Collapsible Right Guide Drawer: defaults open on desktop (>= 768px), persisted in localStorage
@@ -335,8 +336,8 @@ export default function SubmissionWorkspacePage() {
       {/* Main Split Area: Spacious Center Action Canvas + Collapsible Right Guide Drawer */}
       <div className="flex flex-1 overflow-hidden">
         {activeWorkspaceTab === "PORTAL_FIELDS" ? (
-          <main className="flex-1 overflow-y-auto bg-slate-50 p-6 lg:p-8">
-            <div className="mx-auto max-w-5xl">
+          <main className="flex-1 overflow-y-auto bg-slate-50 p-5 sm:p-8">
+            <div className="mx-auto max-w-3xl">
               <PortalFieldsTab
                 submission={submission}
                 pathwayCode={pathwayCode}
@@ -345,6 +346,7 @@ export default function SubmissionWorkspacePage() {
                   setActiveSlotId(slotId);
                   setActiveWorkspaceTab("CHECKLIST");
                 }}
+                onActiveGuideChange={setPortalGuide}
               />
             </div>
           </main>
@@ -439,25 +441,60 @@ export default function SubmissionWorkspacePage() {
           entity={activeWorkspaceTab === "CHECKLIST" ? activeEntity : null}
           customTitle={
             activeWorkspaceTab === "PORTAL_FIELDS"
-              ? "SUGAM Web-Form Entry Guide"
+              ? portalGuide?.title || "SUGAM Web-Form Entry Guide"
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
               ? "Master Dossier & 10MB Assembly Guide"
               : undefined
           }
           customWhatItIs={
             activeWorkspaceTab === "PORTAL_FIELDS"
-              ? "Structured metadata values copied into the live SUGAM online portal tabs (Applicant Info, Device Details, Conditional Tech Specs)."
+              ? portalGuide?.whatItIs ||
+                "Structured metadata values copied into the live SUGAM online portal tabs (Applicant Info, Device Details, Conditional Tech Specs)."
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
               ? "Compiles your Fourth Schedule Device Master File (DMF) and Plant Master File (PMF) into paginated PDFs under 10.0 MB."
               : undefined
           }
           customWhyNeeded={
             activeWorkspaceTab === "PORTAL_FIELDS"
-              ? "Generic names, intended use, and shelf life entered here are reused automatically in generated pro-formas so everything matches word-for-word."
+              ? portalGuide?.whyNeeded ||
+                "Generic names, intended use, and shelf life entered here are reused automatically in generated pro-formas so everything matches word-for-word."
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
               ? "CDSCO reviewers require continuous Bates pagination and a dynamic Table of Contents, while SUGAM enforces a strict 10.0 MB limit per upload."
               : undefined
           }
+          customCitation={
+            activeWorkspaceTab === "PORTAL_FIELDS"
+              ? portalGuide?.citation
+              : undefined
+          }
+          customSugamLocation={
+            activeWorkspaceTab === "PORTAL_FIELDS"
+              ? portalGuide?.sugamLocation
+              : undefined
+          }
+          customTips={
+            activeWorkspaceTab === "PORTAL_FIELDS"
+              ? portalGuide?.tips
+              : undefined
+          }
+          customConnectedSlots={
+            activeWorkspaceTab === "PORTAL_FIELDS" && portalGuide
+              ? portalGuide.connectedSlots.map((slot) => {
+                  const matched = entities.find(
+                    (e) => e.slot_id === slot.slotId
+                  );
+                  return {
+                    slotId: slot.slotId,
+                    label: matched?.slot_title || slot.label,
+                    isReady: matched ? isEntitySatisfied(matched) : undefined,
+                  };
+                })
+              : undefined
+          }
+          onNavigateToSlot={(slotId) => {
+            setActiveSlotId(slotId);
+            setActiveWorkspaceTab("CHECKLIST");
+          }}
         />
       </div>
 
