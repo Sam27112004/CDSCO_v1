@@ -109,7 +109,7 @@
 - [x] **2.6.3:** Refactor Docassemble-style Guided Form Generation (`DynamicFormRenderer`) to use sequential Split Step-by-Step Sub-Parts with Lock & Advance progression (compiling PDF on final lock) plus a `Split Steps | All on One Page` View Mode toggle.
 - [x] **2.6.4:** Refactor `PortalFieldsTab` (SUGAM Web-Form Details) into sequential Split Step-by-Step Sub-Parts with immediate backend persistence on each sub-part lock, conditional section hiding, Right Guide synchronization, and `Split Steps | One Page` toggle.
 - [x] **2.6.5:** Streamline `AssemblyCenterTab` (DMF/PMF Builder) into a Chapter-by-Chapter Horizontal Journey Bar paired with the collapsible Right Guide Drawer and 10MB Threshold Gauge, plus a reusable linked-document Evidence Vault view (zero backend changes).
-- [ ] **2.6.6:** Align Submissions Dashboard (`/`) and global top navigation with `03.5` Screen 1 (plain-language stage table, `Start Guided Filing`, summary strip, and low-clutter cards).
+- [x] **2.6.6:** Align Submissions Dashboard (`/`) and global top navigation with `03.5` Screen 1 (plain-language stage table, `Start Guided Filing`, summary strip, and low-clutter cards).
 
 ---
 
