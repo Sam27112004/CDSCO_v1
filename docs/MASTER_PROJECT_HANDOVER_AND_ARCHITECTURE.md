@@ -712,7 +712,7 @@ The project follows a strict 3-Phase sequential workflow:
   - [x] 2.6.2: Rework `/submissions/[id]` with Horizontal Top Journey Bar, Form-Only Canvas, and collapsible Right Guide Drawer
   - [x] 2.6.3: Upgrade Docassemble `DynamicFormRenderer` with sequential Split Sub-Parts (Lock & Advance) + `Split | One Page` toggle
   - [x] 2.6.4: Upgrade `PortalFieldsTab` with sequential Split Sub-Parts (Lock & Advance) + `Split | One Page` toggle
-  - [ ] 2.6.5: Streamline `AssemblyCenterTab` into Chapter-by-Chapter Journey Bar + linked-document Evidence Vault view
+  - [x] 2.6.5: Streamline `AssemblyCenterTab` into Chapter-by-Chapter Journey Bar + linked-document Evidence Vault view
   - [ ] 2.6.6: Align Submissions Dashboard (`/`) and global navigation with `03.5` Screen 1
 
 ### Phase 3: Regulatory Intelligence, SUGAM Co-Pilot & Production Hardening - SCHEDULED
@@ -729,4 +729,4 @@ The project follows a strict 3-Phase sequential workflow:
 
 This document, combined with the detailed technical specifications in [`docs/technical_reference/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/technical_reference) and the automated test suite in [`tests/`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/tests/), provides complete architectural, regulatory, and technical self-sufficiency.
 
-Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.6.5 (Streamline `AssemblyCenterTab` into Chapter-by-Chapter Journey Bar + linked-document Evidence Vault view)** with zero ambiguity.
+Any incoming developer or engineering lead has everything required to continue immediately from **Task 2.6.6 (Align Submissions Dashboard `/` and global navigation with `03.5` Screen 1)** with zero ambiguity.

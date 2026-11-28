@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   FileText,
   FileCheck2,
@@ -9,9 +9,12 @@ import {
   Eye,
   UploadCloud,
   Sparkles,
+  Link2,
+  Loader2,
 } from "lucide-react";
 import { Submission, SubmissionEntity, EvidenceLink } from "@/types/regulatory";
-import { useUnlinkEvidence } from "@/hooks/useEvidence";
+import { useUnlinkEvidence, useLinkEvidence } from "@/hooks/useEvidence";
+import { extractVaultDocuments, formatFileSize } from "@/lib/evidence-vault";
 import { FileUploadDropzone } from "./FileUploadDropzone";
 import { DynamicFormRenderer } from "./DynamicFormRenderer";
 import { PdfViewerModal } from "./PdfViewerModal";
@@ -31,10 +34,74 @@ export function SlotActionArea({
 }: SlotActionAreaProps) {
   const subId = submissionId || submission.id;
   const unlinkEvidence = useUnlinkEvidence();
+  const linkEvidence = useLinkEvidence();
   const [previewLink, setPreviewLink] = useState<EvidenceLink | null>(null);
+  const [selectedVaultDocId, setSelectedVaultDocId] = useState<string>("");
 
-  const links = entity.evidence_links || [];
+  const links = useMemo(
+    () => entity.evidence_links || [],
+    [entity.evidence_links]
+  );
   const hasDocuments = links.length > 0;
+
+  const reusableVaultDocs = useMemo(() => {
+    const linkedDocIds = new Set(links.map((l) => l.evidence_document_id));
+    return extractVaultDocuments(
+      submission.entities || [],
+      submission.evidence_documents
+    ).filter((doc) => !linkedDocIds.has(doc.documentId));
+  }, [links, submission.entities, submission.evidence_documents]);
+
+  const handleLinkFromVault = async () => {
+    const docId = selectedVaultDocId || reusableVaultDocs[0]?.documentId;
+    if (!docId) return;
+    try {
+      await linkEvidence.mutateAsync({
+        submissionId: subId,
+        evidenceDocumentId: docId,
+        submissionEntityId: entity.id,
+        dossierChapter: entity.chapter,
+      });
+      setSelectedVaultDocId("");
+    } catch (err) {
+      console.error("Failed to attach document from Evidence Vault:", err);
+    }
+  };
+
+  const renderVaultReusePicker = () => {
+    if (reusableVaultDocs.length === 0) return null;
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white/80 p-3 flex flex-col sm:flex-row sm:items-center gap-2">
+        <span className="text-[11px] font-semibold text-slate-600 shrink-0">
+          Or reuse from Vault:
+        </span>
+        <select
+          value={selectedVaultDocId || reusableVaultDocs[0].documentId}
+          onChange={(e) => setSelectedVaultDocId(e.target.value)}
+          className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+        >
+          {reusableVaultDocs.map((doc) => (
+            <option key={doc.documentId} value={doc.documentId}>
+              {doc.documentTitle} ({formatFileSize(doc.fileSizeBytes)})
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={handleLinkFromVault}
+          disabled={linkEvidence.isPending}
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 shrink-0"
+        >
+          {linkEvidence.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Link2 className="h-3.5 w-3.5" />
+          )}
+          <span>Attach from Vault ({reusableVaultDocs.length})</span>
+        </button>
+      </div>
+    );
+  };
 
   // Determine if this slot supports Engine 1 statutory document generation
   const canGenerate = Boolean(
@@ -266,6 +333,8 @@ export function SlotActionArea({
                 submissionId={subId}
                 entity={entity}
               />
+
+              {renderVaultReusePicker()}
             </div>
           ) : (
             <DynamicFormRenderer
@@ -295,6 +364,8 @@ export function SlotActionArea({
             submissionId={subId}
             entity={entity}
           />
+
+          {renderVaultReusePicker()}
         </div>
       )}
 

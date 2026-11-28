@@ -14,6 +14,7 @@ import {
   BookOpenCheck,
   HelpCircle,
   CheckCircle2,
+  Archive,
 } from "lucide-react";
 import { useSubmission, useDeleteSubmission } from "@/hooks/useSubmissions";
 import { HorizontalJourneyBar, isEntitySatisfied } from "@/components/workspace/HorizontalJourneyBar";
@@ -21,6 +22,8 @@ import { RightGuideDrawer } from "@/components/workspace/RightGuideDrawer";
 import { SlotActionArea } from "@/components/workspace/SlotActionArea";
 import { PortalFieldsTab, PortalGuideMetadata } from "@/components/workspace/PortalFieldsTab";
 import { AssemblyCenterTab } from "@/components/workspace/AssemblyCenterTab";
+import { EvidenceVaultTab } from "@/components/workspace/EvidenceVaultTab";
+import { extractVaultDocuments } from "@/lib/evidence-vault";
 import {
   PathwayBadge,
   RiskBadge,
@@ -39,9 +42,10 @@ export default function SubmissionWorkspacePage() {
   const deleteMutation = useDeleteSubmission();
 
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<
-    "CHECKLIST" | "PORTAL_FIELDS" | "ASSEMBLY_CENTER"
+    "CHECKLIST" | "PORTAL_FIELDS" | "ASSEMBLY_CENTER" | "EVIDENCE_VAULT"
   >("CHECKLIST");
   const [portalGuide, setPortalGuide] = useState<PortalGuideMetadata | null>(null);
+  const [assemblyGuide, setAssemblyGuide] = useState<PortalGuideMetadata | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // Collapsible Right Guide Drawer: defaults open on desktop (>= 768px), persisted in localStorage
@@ -82,6 +86,10 @@ export default function SubmissionWorkspacePage() {
   };
 
   const entities = useMemo(() => submission?.entities || [], [submission]);
+  const vaultDocumentsCount = useMemo(
+    () => extractVaultDocuments(entities, submission?.evidence_documents).length,
+    [entities, submission?.evidence_documents]
+  );
 
   // Selected slot state
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
@@ -321,6 +329,28 @@ export default function SubmissionWorkspacePage() {
             <BookOpenCheck className="h-4 w-4" />
             <span>Master Dossier &amp; 10MB Assembly</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveWorkspaceTab("EVIDENCE_VAULT")}
+            className={`flex items-center gap-2 border-b-2 py-2.5 text-xs font-bold whitespace-nowrap transition-colors ${
+              activeWorkspaceTab === "EVIDENCE_VAULT"
+                ? "border-blue-600 text-blue-600"
+                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+            }`}
+          >
+            <Archive className="h-4 w-4" />
+            <span>Evidence Vault</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                activeWorkspaceTab === "EVIDENCE_VAULT"
+                  ? "bg-blue-100 text-blue-800"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {vaultDocumentsCount}
+            </span>
+          </button>
         </div>
       </nav>
 
@@ -351,12 +381,31 @@ export default function SubmissionWorkspacePage() {
             </div>
           </main>
         ) : activeWorkspaceTab === "ASSEMBLY_CENTER" ? (
-          <main className="flex-1 overflow-y-auto bg-slate-50 p-6 lg:p-8">
-            <div className="mx-auto max-w-6xl">
+          <main className="flex-1 overflow-y-auto bg-slate-50 p-5 sm:p-8">
+            <div className="mx-auto max-w-4xl">
               <AssemblyCenterTab
                 submissionId={submissionId}
                 trackingCode={submission.tracking_code}
+                entities={entities}
                 onNavigateToChecklist={() => setActiveWorkspaceTab("CHECKLIST")}
+                onNavigateToSlot={(slotId) => {
+                  setActiveSlotId(slotId);
+                  setActiveWorkspaceTab("CHECKLIST");
+                }}
+                onNavigateToVault={() => setActiveWorkspaceTab("EVIDENCE_VAULT")}
+                onActiveGuideChange={setAssemblyGuide}
+              />
+            </div>
+          </main>
+        ) : activeWorkspaceTab === "EVIDENCE_VAULT" ? (
+          <main className="flex-1 overflow-y-auto bg-slate-50 p-5 sm:p-8">
+            <div className="mx-auto max-w-4xl">
+              <EvidenceVaultTab
+                submission={submission}
+                onNavigateToSlot={(slotId) => {
+                  setActiveSlotId(slotId);
+                  setActiveWorkspaceTab("CHECKLIST");
+                }}
               />
             </div>
           </main>
@@ -443,7 +492,9 @@ export default function SubmissionWorkspacePage() {
             activeWorkspaceTab === "PORTAL_FIELDS"
               ? portalGuide?.title || "SUGAM Web-Form Entry Guide"
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
-              ? "Master Dossier & 10MB Assembly Guide"
+              ? assemblyGuide?.title || "Master Dossier & 10MB Assembly Guide"
+              : activeWorkspaceTab === "EVIDENCE_VAULT"
+              ? "Evidence Vault & Reuse Guide"
               : undefined
           }
           customWhatItIs={
@@ -451,7 +502,10 @@ export default function SubmissionWorkspacePage() {
               ? portalGuide?.whatItIs ||
                 "Structured metadata values copied into the live SUGAM online portal tabs (Applicant Info, Device Details, Conditional Tech Specs)."
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
-              ? "Compiles your Fourth Schedule Device Master File (DMF) and Plant Master File (PMF) into paginated PDFs under 10.0 MB."
+              ? assemblyGuide?.whatItIs ||
+                "Compiles your Fourth Schedule Device Master File (DMF) and Plant Master File (PMF) into paginated PDFs under 10.0 MB."
+              : activeWorkspaceTab === "EVIDENCE_VAULT"
+              ? "Central repository showing all PDFs uploaded or generated in this submission and every checklist slot where each file is attached."
               : undefined
           }
           customWhyNeeded={
@@ -459,38 +513,55 @@ export default function SubmissionWorkspacePage() {
               ? portalGuide?.whyNeeded ||
                 "Generic names, intended use, and shelf life entered here are reused automatically in generated pro-formas so everything matches word-for-word."
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
-              ? "CDSCO reviewers require continuous Bates pagination and a dynamic Table of Contents, while SUGAM enforces a strict 10.0 MB limit per upload."
+              ? assemblyGuide?.whyNeeded ||
+                "CDSCO reviewers require continuous Bates pagination and a dynamic Table of Contents, while SUGAM enforces a strict 10.0 MB limit per upload."
+              : activeWorkspaceTab === "EVIDENCE_VAULT"
+              ? "Uploading a document once and reusing its link across applicable requirements prevents duplicate PDF bloat inside assembled dossiers."
               : undefined
           }
           customCitation={
             activeWorkspaceTab === "PORTAL_FIELDS"
               ? portalGuide?.citation
+              : activeWorkspaceTab === "ASSEMBLY_CENTER"
+              ? assemblyGuide?.citation
               : undefined
           }
           customSugamLocation={
             activeWorkspaceTab === "PORTAL_FIELDS"
               ? portalGuide?.sugamLocation
+              : activeWorkspaceTab === "ASSEMBLY_CENTER"
+              ? assemblyGuide?.sugamLocation
               : undefined
           }
           customTips={
             activeWorkspaceTab === "PORTAL_FIELDS"
               ? portalGuide?.tips
+              : activeWorkspaceTab === "ASSEMBLY_CENTER"
+              ? assemblyGuide?.tips
+              : activeWorkspaceTab === "EVIDENCE_VAULT"
+              ? [
+                  "Click 'Reuse in Step' on any document row to link it to additional applicable checklist slots without re-uploading.",
+                  "Detaching a link from one slot leaves the document intact on any other slots referencing it.",
+                ]
               : undefined
           }
-          customConnectedSlots={
-            activeWorkspaceTab === "PORTAL_FIELDS" && portalGuide
-              ? portalGuide.connectedSlots.map((slot) => {
-                  const matched = entities.find(
-                    (e) => e.slot_id === slot.slotId
-                  );
-                  return {
-                    slotId: slot.slotId,
-                    label: matched?.slot_title || slot.label,
-                    isReady: matched ? isEntitySatisfied(matched) : undefined,
-                  };
-                })
-              : undefined
-          }
+          customConnectedSlots={(() => {
+            const activeTabGuide =
+              activeWorkspaceTab === "PORTAL_FIELDS"
+                ? portalGuide
+                : activeWorkspaceTab === "ASSEMBLY_CENTER"
+                ? assemblyGuide
+                : null;
+            if (!activeTabGuide) return undefined;
+            return activeTabGuide.connectedSlots.map((slot) => {
+              const matched = entities.find((e) => e.slot_id === slot.slotId);
+              return {
+                slotId: slot.slotId,
+                label: matched?.slot_title || slot.label,
+                isReady: matched ? isEntitySatisfied(matched) : undefined,
+              };
+            });
+          })()}
           onNavigateToSlot={(slotId) => {
             setActiveSlotId(slotId);
             setActiveWorkspaceTab("CHECKLIST");

@@ -2,6 +2,9 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
+  Archive,
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
   CheckCircle2,
   CircleDashed,
@@ -9,7 +12,6 @@ import {
   Eye,
   FileCheck2,
   FileText,
-  FolderTree,
   History,
   Loader2,
   Play,
@@ -27,37 +29,95 @@ import {
 } from "@/hooks/useDossierAssembly";
 import { ThresholdGauge } from "@/components/workspace/ThresholdGauge";
 import { PdfViewerModal } from "@/components/workspace/PdfViewerModal";
+import { PortalGuideMetadata } from "@/components/workspace/PortalFieldsTab";
+import {
+  findMatchingEntityForChapter,
+  formatFileSize,
+} from "@/lib/evidence-vault";
 import {
   BackgroundJobResponse,
   ChapterManifestItem,
   DossierPartMetadata,
   DossierType,
+  SubmissionEntity,
 } from "@/types/regulatory";
 
 export interface AssemblyCenterTabProps {
   submissionId: string;
   trackingCode: string;
+  entities?: SubmissionEntity[];
   onNavigateToChecklist?: () => void;
+  onNavigateToSlot?: (slotId: string) => void;
+  onNavigateToVault?: () => void;
+  onActiveGuideChange?: (guide: PortalGuideMetadata) => void;
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return "0 B";
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+interface ChapterGroup {
+  key: string;
+  rootChapter: ChapterManifestItem;
+  items: ChapterManifestItem[];
+  satisfiedCount: number;
+  applicableCount: number;
+}
+
+function groupChaptersByRoot(chapters: ChapterManifestItem[]): ChapterGroup[] {
+  const groups: ChapterGroup[] = [];
+  const byCode = new Map<string, ChapterGroup>();
+
+  for (const ch of chapters) {
+    if (ch.level === 1 || !ch.parent_code) {
+      const group: ChapterGroup = {
+        key: ch.code,
+        rootChapter: ch,
+        items: [ch],
+        satisfiedCount: ch.is_applicable && ch.satisfied ? 1 : 0,
+        applicableCount: ch.is_applicable ? 1 : 0,
+      };
+      groups.push(group);
+      byCode.set(ch.code, group);
+    } else {
+      const parent = byCode.get(ch.parent_code) || groups[groups.length - 1];
+      if (parent) {
+        parent.items.push(ch);
+        if (ch.is_applicable) {
+          parent.applicableCount += 1;
+          if (ch.satisfied) parent.satisfiedCount += 1;
+        }
+      } else {
+        const orphan: ChapterGroup = {
+          key: ch.code,
+          rootChapter: ch,
+          items: [ch],
+          satisfiedCount: ch.is_applicable && ch.satisfied ? 1 : 0,
+          applicableCount: ch.is_applicable ? 1 : 0,
+        };
+        groups.push(orphan);
+        byCode.set(ch.code, orphan);
+      }
+    }
   }
-  return `${Math.round(bytes / 1024)} KB`;
+
+  return groups;
 }
 
 export function AssemblyCenterTab({
   submissionId,
   trackingCode,
+  entities = [],
   onNavigateToChecklist,
+  onNavigateToSlot,
+  onNavigateToVault,
+  onActiveGuideChange,
 }: AssemblyCenterTabProps) {
   const [dossierType, setDossierType] = useState<DossierType>("DMF");
   const [batesPrefix, setBatesPrefix] = useState<string>("DMF");
   const [includeCoverToc, setIncludeCoverToc] = useState<boolean>(true);
   const [optimizeThreshold, setOptimizeThreshold] = useState<boolean>(true);
   const [forceSplit, setForceSplit] = useState<boolean>(false);
+
+  const [activeStepKey, setActiveStepKey] = useState<string>("COMPILE");
+  const [selectedItemCode, setSelectedItemCode] = useState<string | null>(null);
+  const [showExemptItems, setShowExemptItems] = useState<boolean>(false);
 
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [previewPart, setPreviewPart] = useState<{
@@ -75,13 +135,13 @@ export function AssemblyCenterTab({
   const { data: jobHistory } = useSubmissionJobs(submissionId);
   const assembleMutation = useAssembleDossier();
 
-  // Default to the latest job for the selected dossier type on initial load
   useEffect(() => {
     if (!activeJobId && jobHistory && jobHistory.length > 0) {
       const matchingJob = jobHistory.find(
         (j) =>
           (j.compression_stats?.dossier_type ||
-            (j.metadata_payload?.dossier_type as string | undefined)) === dossierType
+            (j.metadata_payload?.dossier_type as string | undefined)) ===
+          dossierType
       );
       if (matchingJob) {
         setActiveJobId(matchingJob.id);
@@ -91,10 +151,110 @@ export function AssemblyCenterTab({
 
   const { data: polledJob } = useJobStatus(activeJobId, submissionId);
 
+  const chapters: ChapterManifestItem[] = useMemo(
+    () => manifest?.chapters || [],
+    [manifest]
+  );
+
+  const chapterGroups = useMemo(() => {
+    const allGroups = groupChaptersByRoot(chapters);
+    return showExemptItems
+      ? allGroups
+      : allGroups.filter((g) => g.applicableCount > 0 || g.items.some((i) => i.is_applicable));
+  }, [chapters, showExemptItems]);
+
+  // Default active chapter to the first applicable chapter when manifest loads
+  useEffect(() => {
+    if (chapterGroups.length > 0) {
+      const existsInGroups = chapterGroups.some((g) => g.key === activeStepKey);
+      if (activeStepKey !== "COMPILE" && !existsInGroups) {
+        setActiveStepKey(chapterGroups[0].key);
+      } else if (activeStepKey === "COMPILE" && !polledJob) {
+        setActiveStepKey(chapterGroups[0].key);
+      }
+    }
+  }, [chapterGroups, activeStepKey, polledJob]);
+
+  const activeGroup = useMemo(
+    () => chapterGroups.find((g) => g.key === activeStepKey) || null,
+    [chapterGroups, activeStepKey]
+  );
+
+  const activeGroupIndex = useMemo(
+    () => chapterGroups.findIndex((g) => g.key === activeStepKey),
+    [chapterGroups, activeStepKey]
+  );
+
+  const visibleGroupItems = useMemo(() => {
+    if (!activeGroup) return [];
+    return showExemptItems
+      ? activeGroup.items
+      : activeGroup.items.filter((ch) => ch.is_applicable);
+  }, [activeGroup, showExemptItems]);
+
+  const focusedClause = useMemo(() => {
+    if (!activeGroup) return null;
+    if (selectedItemCode) {
+      const match = activeGroup.items.find((i) => i.code === selectedItemCode);
+      if (match) return match;
+    }
+    return visibleGroupItems[0] || activeGroup.rootChapter;
+  }, [activeGroup, selectedItemCode, visibleGroupItems]);
+
+  // Sync Right Guide Drawer dynamically with active chapter item or Compile step
+  useEffect(() => {
+    if (!onActiveGuideChange) return;
+    if (activeStepKey === "COMPILE" || !focusedClause) {
+      onActiveGuideChange({
+        partId: "compile",
+        title: `${dossierType} Master Compilation & 10MB Check`,
+        whatItIs:
+          dossierType === "DMF"
+            ? "Compiles your applicable Fourth Schedule Part III Device Master File chapters into a continuous Bates-stamped PDF under 10.0 MB."
+            : "Compiles your Fourth Schedule Part II Plant Master File chapters into a continuous Bates-stamped PDF under 10.0 MB.",
+        whyNeeded:
+          "CDSCO examiners require sequential bookmarks, Table of Contents pagination, and strict adherence to SUGAM's 10.0 MB per-file upload ceiling.",
+        citation:
+          dossierType === "DMF"
+            ? "MDR 2017 Fourth Schedule Part III"
+            : "MDR 2017 Fourth Schedule Part II",
+        sugamLocation: `SUGAM Online Portal -> Technical Documents -> ${dossierType}`,
+        tips: [
+          "Ensure all mandatory chapters show Satisfied before triggering compilation.",
+          "Enable 10.0 MB Optimization Cascade for lossless stream deflation and automatic splitting if oversized.",
+        ],
+        connectedSlots: [],
+      });
+      return;
+    }
+
+    const matchedSlot = findMatchingEntityForChapter(focusedClause, entities);
+    onActiveGuideChange({
+      partId: focusedClause.code,
+      title: `Chapter ${focusedClause.chapter_number}: ${focusedClause.title}`,
+      whatItIs:
+        focusedClause.description ||
+        `Statutory dossier section required under ${focusedClause.statutory_citation}.`,
+      whyNeeded:
+        focusedClause.applicability_reason ||
+        "Activated based on your product risk classification and technical profile.",
+      citation: focusedClause.statutory_citation,
+      sugamLocation: `${dossierType} Dossier -> Chapter ${focusedClause.chapter_number}`,
+      tips: focusedClause.satisfied
+        ? ["Evidence is attached and will be stitched in sequence during compilation."]
+        : [
+            "Upload or attach the supporting PDF for this chapter from Guided Filing Steps or your Evidence Vault.",
+          ],
+      connectedSlots: matchedSlot
+        ? [{ slotId: matchedSlot.slot_id, label: matchedSlot.slot_title }]
+        : [],
+    });
+  }, [activeStepKey, focusedClause, dossierType, entities, onActiveGuideChange]);
+
   const handleSwitchDossierType = (nextType: DossierType) => {
     setDossierType(nextType);
     setBatesPrefix(nextType);
-    // Select latest matching job for that dossier type if present
+    setSelectedItemCode(null);
     const matching = jobHistory?.find(
       (j) =>
         (j.compression_stats?.dossier_type ||
@@ -117,6 +277,7 @@ export function AssemblyCenterTab({
         },
       });
       setActiveJobId(accepted.job_id);
+      setActiveStepKey("COMPILE");
     } catch (err) {
       console.error("Failed to queue dossier assembly:", err);
     }
@@ -127,10 +288,6 @@ export function AssemblyCenterTab({
     polledJob?.status === "PENDING" ||
     polledJob?.status === "RUNNING";
 
-  const chapters: ChapterManifestItem[] = useMemo(
-    () => manifest?.chapters || [],
-    [manifest]
-  );
   const satisfiedCount = manifest?.satisfied_chapters_count ?? 0;
   const applicableCount = manifest?.applicable_chapters_count ?? 0;
 
@@ -142,120 +299,222 @@ export function AssemblyCenterTab({
       (jobHistory || []).filter(
         (j) =>
           (j.compression_stats?.dossier_type ||
-            (j.metadata_payload?.dossier_type as string | undefined)) === dossierType
+            (j.metadata_payload?.dossier_type as string | undefined)) ===
+          dossierType
       ),
     [jobHistory, dossierType]
   );
 
+  const handleGoPrevChapter = () => {
+    if (activeStepKey === "COMPILE") {
+      if (chapterGroups.length > 0) {
+        setActiveStepKey(chapterGroups[chapterGroups.length - 1].key);
+        setSelectedItemCode(null);
+      }
+      return;
+    }
+    if (activeGroupIndex > 0) {
+      setActiveStepKey(chapterGroups[activeGroupIndex - 1].key);
+      setSelectedItemCode(null);
+    }
+  };
+
+  const handleGoNextChapter = () => {
+    if (activeGroupIndex >= 0 && activeGroupIndex < chapterGroups.length - 1) {
+      setActiveStepKey(chapterGroups[activeGroupIndex + 1].key);
+      setSelectedItemCode(null);
+    } else {
+      setActiveStepKey("COMPILE");
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Top Dossier Mode Switcher Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+    <div className="space-y-5 pb-12">
+      {/* Top Mode & Action Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-blue-700">
             <BookOpen className="h-4 w-4" />
-            <span>Engine 2 • Master Dossier Assembly Console</span>
+            <span>Master Dossier Chapter Journey ({trackingCode})</span>
           </div>
-          <h2 className="text-lg font-bold text-slate-900 mt-1">
-            Fourth Schedule Statutory Compiler ({trackingCode})
+          <h2 className="text-base font-bold text-slate-900 mt-0.5">
+            {manifest?.dossier_title ||
+              (dossierType === "DMF"
+                ? "Device Master File (DMF)"
+                : "Plant Master File (PMF)")}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Stitches chapter PDFs in MDR 2017 sequence, injects continuous Bates pagination, and guarantees 10.0 MB SUGAM portal compliance.
+            Review one chapter at a time, attach missing reports, then compile under the 10.0 MB SUGAM threshold.
           </p>
         </div>
 
-        {/* DMF / PMF Toggle */}
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {/* DMF / PMF Switcher */}
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => handleSwitchDossierType("DMF")}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
+                dossierType === "DMF"
+                  ? "bg-white text-blue-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              DMF (Device)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchDossierType("PMF")}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
+                dossierType === "PMF"
+                  ? "bg-white text-blue-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              PMF (Plant)
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => handleSwitchDossierType("DMF")}
-            className={`rounded-lg px-4 py-2 text-xs font-bold transition-all ${
-              dossierType === "DMF"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
+            onClick={() => refetchManifest()}
+            className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-50"
+            title="Refresh chapter status"
           >
-            Device Master File (DMF)
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSwitchDossierType("PMF")}
-            className={`rounded-lg px-4 py-2 text-xs font-bold transition-all ${
-              dossierType === "PMF"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Plant Master File (PMF)
+            <RefreshCw className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Main Two-Column Assembly Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN (5 cols): Statutory Chapter Sequence Tree */}
-        <section className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-          <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-4 flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                <FolderTree className="h-4 w-4 text-blue-600" />
-                <span>
-                  {manifest?.dossier_title ||
-                    (dossierType === "DMF"
-                      ? "Device Master File (DMF)"
-                      : "Plant Master File (PMF)")}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {manifest?.statutory_schedule ||
-                  (dossierType === "DMF"
-                    ? "MDR 2017 Fourth Schedule Part III"
-                    : "MDR 2017 Fourth Schedule Part II")}
-              </p>
-            </div>
+      {/* Horizontal Chapter-by-Chapter Journey Bar */}
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs space-y-2.5">
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="font-bold uppercase tracking-wider text-slate-500">
+            Chapter Journey ({satisfiedCount}/{applicableCount} Applicable Sections Ready)
+          </span>
+          <label className="inline-flex items-center gap-1.5 text-slate-500 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showExemptItems}
+              onChange={(e) => setShowExemptItems(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600"
+            />
+            <span>Show exempt chapters</span>
+          </label>
+        </div>
 
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
-                {satisfiedCount}/{applicableCount} Ready
-              </span>
-              <button
-                type="button"
-                onClick={() => refetchManifest()}
-                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:text-slate-800"
-                title="Refresh chapter manifest"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-              </button>
-            </div>
+        {isLoadingManifest ? (
+          <div className="py-3 flex items-center gap-2 text-xs text-slate-500">
+            <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+            <span>Loading {dossierType} chapter structure...</span>
           </div>
+        ) : isManifestError ? (
+          <div className="py-2 text-xs text-red-600">
+            Failed to load chapter manifest. Click refresh above to retry.
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {chapterGroups.map((group) => {
+              const isSelected = activeStepKey === group.key;
+              const allDone =
+                group.applicableCount > 0 &&
+                group.satisfiedCount === group.applicableCount;
 
-          <div className="max-h-[640px] overflow-y-auto divide-y divide-slate-100">
-            {isLoadingManifest ? (
-              <div className="p-8 text-center text-xs text-slate-500 space-y-2">
-                <Loader2 className="h-5 w-5 animate-spin text-blue-600 mx-auto" />
-                <p>Resolving Fourth Schedule chapter sequence...</p>
+              return (
+                <button
+                  key={group.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveStepKey(group.key);
+                    setSelectedItemCode(null);
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors shrink-0 ${
+                    isSelected
+                      ? "border-blue-600 bg-blue-50 text-blue-800 shadow-2xs"
+                      : allDone
+                      ? "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {allDone ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <CircleDashed
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isSelected ? "text-blue-600" : "text-amber-500"
+                      }`}
+                    />
+                  )}
+                  <span className="font-mono text-[11px] font-bold">
+                    Ch {group.rootChapter.chapter_number}
+                  </span>
+                  <span className="max-w-[140px] truncate">
+                    {group.rootChapter.title}
+                  </span>
+                  <span className="rounded-full bg-white/90 px-1.5 py-0.5 text-[10px] font-mono text-slate-600 border border-slate-200/80">
+                    {group.satisfiedCount}/{group.applicableCount}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* Final Step: Compile & 10MB Assembly */}
+            <button
+              type="button"
+              onClick={() => setActiveStepKey("COMPILE")}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold whitespace-nowrap transition-colors shrink-0 ${
+                activeStepKey === "COMPILE"
+                  ? "border-blue-600 bg-blue-600 text-white shadow-xs"
+                  : "border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100"
+              }`}
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>Compile &amp; 10MB Export</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* CENTER WORKSPACE: EITHER ACTIVE CHAPTER ITEMS OR COMPILE + 10MB GAUGE */}
+      {activeStepKey !== "COMPILE" && activeGroup ? (
+        <div className="space-y-4">
+          <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+            <div className="border-b border-slate-100 bg-slate-50/70 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-mono font-bold text-blue-700">
+                  Chapter {activeGroup.rootChapter.chapter_number}
+                </div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {activeGroup.rootChapter.title}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Click any line item to view its MDR 2017 guidance in the Right Guide Drawer.
+                </p>
               </div>
-            ) : isManifestError ? (
-              <div className="p-6 text-center text-xs text-red-600">
-                Failed to load chapter manifest.
-              </div>
-            ) : (
-              chapters.map((ch) => {
-                const isSubClause = ch.level > 1;
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-bold text-blue-800 shrink-0">
+                {activeGroup.satisfiedCount} of {activeGroup.applicableCount} Complete
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {visibleGroupItems.map((ch) => {
+                const isFocused = focusedClause?.code === ch.code;
+                const matchedSlot = findMatchingEntityForChapter(ch, entities);
                 const docCount = ch.attached_document_ids?.length || 0;
 
                 return (
                   <div
                     key={ch.code}
-                    className={`px-5 py-3 flex items-start justify-between gap-3 transition-colors ${
-                      !ch.is_applicable
-                        ? "bg-slate-50/70 opacity-60"
-                        : ch.satisfied
-                        ? "bg-emerald-50/20"
-                        : "bg-white hover:bg-slate-50/60"
-                    } ${isSubClause ? "pl-10" : ""}`}
+                    onClick={() => setSelectedItemCode(ch.code)}
+                    className={`px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 cursor-pointer transition-colors ${
+                      isFocused
+                        ? "bg-blue-50/50 border-l-4 border-l-blue-600"
+                        : !ch.is_applicable
+                        ? "bg-slate-50/60 opacity-60"
+                        : "hover:bg-slate-50/70"
+                    }`}
                   >
-                    <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="flex items-start gap-3 min-w-0">
                       <div className="mt-0.5 shrink-0">
                         {!ch.is_applicable ? (
                           <CircleDashed className="h-4 w-4 text-slate-400" />
@@ -265,17 +524,16 @@ export function AssemblyCenterTab({
                           <CircleDashed className="h-4 w-4 text-amber-500" />
                         )}
                       </div>
-
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-mono text-[11px] font-bold text-slate-700">
-                            Ch {ch.chapter_number}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-bold text-slate-700">
+                            {ch.chapter_number}
                           </span>
-                          <span className="text-xs font-semibold text-slate-900 leading-snug">
+                          <span className="text-xs font-bold text-slate-900">
                             {ch.title}
                           </span>
                         </div>
-                        <p className="text-[10px] text-slate-500 mt-0.5 truncate">
+                        <p className="text-[11px] text-slate-500 mt-0.5">
                           {ch.statutory_citation}
                         </p>
                         {!ch.is_applicable && (
@@ -286,43 +544,111 @@ export function AssemblyCenterTab({
                       </div>
                     </div>
 
-                    <div className="shrink-0 text-right">
-                      {ch.satisfied ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                          <FileCheck2 className="h-3 w-3" />
-                          {docCount} {docCount === 1 ? "PDF" : "PDFs"}
-                        </span>
-                      ) : ch.is_applicable ? (
-                        <button
-                          type="button"
-                          onClick={onNavigateToChecklist}
-                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-700"
-                        >
-                          Attach
-                        </button>
-                      ) : null}
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      {!ch.is_applicable ? null : ch.satisfied ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                            <FileCheck2 className="h-3 w-3" />
+                            {docCount} {docCount === 1 ? "PDF" : "PDFs"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (matchedSlot && onNavigateToSlot) {
+                                onNavigateToSlot(matchedSlot.slot_id);
+                              } else {
+                                onNavigateToChecklist?.();
+                              }
+                            }}
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            Edit
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                            Action Needed
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (matchedSlot && onNavigateToSlot) {
+                                onNavigateToSlot(matchedSlot.slot_id);
+                              } else {
+                                onNavigateToChecklist?.();
+                              }
+                            }}
+                            className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-bold text-white hover:bg-blue-700"
+                          >
+                            Fix / Upload
+                          </button>
+                          {onNavigateToVault && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onNavigateToVault();
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                              title="Pick existing file from Evidence Vault"
+                            >
+                              <Archive className="h-3 w-3 text-blue-600" />
+                              <span>Vault</span>
+                            </button>
+                          )}
+                        </>
+                      )}
                     </div>
                   </div>
                 );
-              })
-            )}
-          </div>
-        </section>
+              })}
+            </div>
+          </section>
 
-        {/* RIGHT COLUMN (7 cols): Bates Config, Execution Runner & 10MB Gauge */}
-        <section className="lg:col-span-7 space-y-6">
-          {/* Bates Stamping & Engine 2 Configuration Card */}
+          {/* Chapter-by-Chapter Footer Navigation */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              disabled={activeGroupIndex <= 0}
+              onClick={handleGoPrevChapter}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Previous Chapter</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleGoNextChapter}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
+            >
+              <span>
+                {activeGroupIndex < chapterGroups.length - 1
+                  ? `Next Chapter (${chapterGroups[activeGroupIndex + 1].rootChapter.chapter_number})`
+                  : "Proceed to Compile & 10MB Export"}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* COMPILE & 10MB EXPORT STEP */
+        <div className="space-y-5">
+          {/* Bates & Optimization Settings + Trigger */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Settings2 className="h-4 w-4 text-blue-600" />
                 <h3 className="text-sm font-bold text-slate-900">
-                  Bates Pagination & Optimization Configuration
+                  Compile Master {dossierType} &amp; 10.0 MB Threshold Optimization
                 </h3>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-700">
+              <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-700">
                 <Tag className="h-3 w-3 text-blue-600" />
-                Preview: {(batesPrefix.trim().toUpperCase() || dossierType)}-0001 | Page 1 of N
+                Bates Stamp: {batesPrefix.trim().toUpperCase() || dossierType}-0001
               </span>
             </div>
 
@@ -358,10 +684,10 @@ export function AssemblyCenterTab({
                   />
                   <span>
                     <strong className="text-slate-800 block">
-                      Statutory Cover Page & Dynamic TOC
+                      Statutory Cover Page &amp; Dynamic TOC
                     </strong>
                     <span className="text-[11px] text-slate-500">
-                      Two-pass offset pagination & bookmark outline tree
+                      Two-pass offset pagination &amp; bookmark tree
                     </span>
                   </span>
                 </label>
@@ -395,27 +721,39 @@ export function AssemblyCenterTab({
                       Force Tier 3 Split (Core + Annexures)
                     </strong>
                     <span className="text-[11px] text-slate-500">
-                      Separate test reports into standalone cross-referenced PDFs
+                      Separate bulky test reports into cross-referenced annexures
                     </span>
                   </span>
                 </label>
               </div>
             </div>
 
-            {/* Trigger Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-              <div className="text-xs text-slate-500">
-                {satisfiedCount === 0 ? (
-                  <span className="text-amber-700 font-medium">
-                    Link at least one chapter PDF in the Statutory Checklist before compiling.
-                  </span>
-                ) : (
-                  <span>
-                    Ready to compile{" "}
-                    <strong className="text-slate-900">{satisfiedCount} satisfied chapters</strong>{" "}
-                    into unified {dossierType} dossier.
-                  </span>
+              <div className="flex items-center gap-3">
+                {chapterGroups.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleGoPrevChapter}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Back to Chapters</span>
+                  </button>
                 )}
+                <span className="text-xs text-slate-500">
+                  {satisfiedCount === 0 ? (
+                    <span className="text-amber-700 font-medium">
+                      Attach at least one chapter PDF before compiling.
+                    </span>
+                  ) : (
+                    <span>
+                      <strong className="text-slate-900">
+                        {satisfiedCount}/{applicableCount}
+                      </strong>{" "}
+                      chapters ready for compilation.
+                    </span>
+                  )}
+                </span>
               </div>
 
               <button
@@ -427,7 +765,7 @@ export function AssemblyCenterTab({
                 {isJobRunning ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Assembling Dossier...</span>
+                    <span>Assembling {dossierType}...</span>
                   </>
                 ) : (
                   <>
@@ -446,7 +784,7 @@ export function AssemblyCenterTab({
             )}
           </div>
 
-          {/* Active Polling Progress or Failure Banner */}
+          {/* Active Polling Banner */}
           {polledJob && polledJob.status !== "COMPLETED" && (
             <div
               className={`rounded-2xl border p-4 shadow-xs space-y-2.5 ${
@@ -458,7 +796,9 @@ export function AssemblyCenterTab({
               <div className="flex items-center justify-between text-xs font-bold">
                 <span
                   className={
-                    polledJob.status === "FAILED" ? "text-red-900" : "text-blue-900"
+                    polledJob.status === "FAILED"
+                      ? "text-red-900"
+                      : "text-blue-900"
                   }
                 >
                   {polledJob.status === "FAILED"
@@ -472,23 +812,26 @@ export function AssemblyCenterTab({
 
               {polledJob.status === "FAILED" ? (
                 <p className="text-xs text-red-700">
-                  {polledJob.error_message || "An unexpected error occurred during assembly."}
+                  {polledJob.error_message ||
+                    "An unexpected error occurred during assembly."}
                 </p>
               ) : (
                 <div className="h-2 w-full overflow-hidden rounded-full bg-blue-100">
                   <div
                     className="h-full bg-blue-600 transition-all duration-300"
-                    style={{ width: `${Math.max(8, polledJob.progress_percent)}%` }}
+                    style={{
+                      width: `${Math.max(8, polledJob.progress_percent)}%`,
+                    }}
                   />
                 </div>
               )}
             </div>
           )}
 
-          {/* 10MB SUGAM Portal Threshold Gauge */}
+          {/* 10.0 MB SUGAM Portal Threshold Gauge */}
           <ThresholdGauge stats={activeStats} />
 
-          {/* Compiled Output Artifacts & Multi-Part Downloads */}
+          {/* Compiled Multi-Part Artifacts */}
           {polledJob?.status === "COMPLETED" && activeStats && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
@@ -548,7 +891,7 @@ export function AssemblyCenterTab({
                                   : "text-red-600"
                               }`}
                             >
-                              {formatBytes(part.file_size_bytes)}
+                              {formatFileSize(part.file_size_bytes)}
                             </span>
                           </div>
                         </div>
@@ -557,7 +900,9 @@ export function AssemblyCenterTab({
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => setPreviewPart({ part, url: inlineUrl })}
+                          onClick={() =>
+                            setPreviewPart({ part, url: inlineUrl })
+                          }
                           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           <Eye className="h-3.5 w-3.5 text-blue-600" />
@@ -619,7 +964,7 @@ export function AssemblyCenterTab({
 
                     <div className="text-[11px] text-slate-500 shrink-0">
                       {job.compression_stats?.file_size_bytes
-                        ? formatBytes(job.compression_stats.file_size_bytes)
+                        ? formatFileSize(job.compression_stats.file_size_bytes)
                         : `${job.progress_percent}%`}
                     </div>
                   </button>
@@ -627,8 +972,8 @@ export function AssemblyCenterTab({
               </div>
             </div>
           )}
-        </section>
-      </div>
+        </div>
+      )}
 
       {/* In-Browser Compiled Dossier Preview Modal */}
       {previewPart && (
