@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Archive,
   Eye,
@@ -17,8 +18,12 @@ import {
 import { Submission, SubmissionEntity } from "@/types/regulatory";
 import { useLinkEvidence, useUnlinkEvidence } from "@/hooks/useEvidence";
 import { extractVaultDocuments, formatFileSize, VaultDocumentEntry } from "@/lib/evidence-vault";
-import { PdfViewerModal } from "./PdfViewerModal";
 import { FileUploadDropzone } from "./FileUploadDropzone";
+
+const PdfViewerModal = dynamic(
+  () => import("./PdfViewerModal").then((m) => m.PdfViewerModal),
+  { ssr: false }
+);
 
 export interface EvidenceVaultTabProps {
   submission: Submission;

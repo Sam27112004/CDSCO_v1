@@ -15,12 +15,13 @@
 
   .meta-banner {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     margin-bottom: 12pt;
   }
 
   .meta-banner td {
-    border: 1px solid #cbd5e0;
+    border: 0.75pt solid #cbd5e0;
     background-color: #f8fafc;
     padding: 5pt 8pt;
     font-size: 8.5pt;
@@ -29,14 +30,19 @@
   .clause-num {
     font-weight: 700;
     color: #1e3a8a;
-    width: 26pt;
+    width: 8%;
     vertical-align: top;
   }
 
   .clause-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     margin-bottom: 12pt;
+  }
+
+  .clause-table td:last-child {
+    width: 92%;
   }
 
   .clause-table td {
@@ -56,7 +62,7 @@
 
 <!-- Document Heading -->
 <h1 class="doc-heading">Statutory Undertaking: Quality Management System Compliance</h1>
-<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: 2pt; margin-bottom: 10pt;">
   Prescribed under Rule 20(3) &amp; the Fifth Schedule of the Medical Devices Rules, 2017
 </p>
 
@@ -142,7 +148,15 @@
       {% if context.device.model_variants and context.device.model_variants is iterable and context.device.model_variants is not string %}
         <ul style="margin: 0; padding-left: 14pt;">
           {% for variant in context.device.model_variants %}
-            <li><strong>{{ variant }}</strong></li>
+            <li>
+              <strong>
+                {% if variant is mapping %}
+                  {{ variant.model_number | default("-") }} &ndash; {{ variant.model_name | default("Variant") }}{% if variant.dimension_spec %} ({{ variant.dimension_spec }}){% endif %}
+                {% else %}
+                  {{ variant }}
+                {% endif %}
+              </strong>
+            </li>
           {% endfor %}
         </ul>
       {% else %}

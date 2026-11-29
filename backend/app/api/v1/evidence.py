@@ -19,6 +19,7 @@ from fastapi import (
     Header,
     HTTPException,
     Path as UrlPath,
+    Query,
     Request,
     Response,
     UploadFile,
@@ -549,6 +550,10 @@ async def stream_evidence_document(
         description="Unique identifier of the evidence document to stream",
     ),
     request: Request = ...,
+    format: Optional[str] = Query(
+        None,
+        description="Set format=pdf to stream an in-browser PDF preview for Word (.docx) documents.",
+    ),
     range: Optional[str] = Header(None, alias="Range"),
     db: AsyncSession = Depends(get_db),
     storage: StorageProvider = Depends(get_storage_provider),
@@ -574,9 +579,33 @@ async def stream_evidence_document(
             detail=f"Physical binary for document '{document_id}' not found in storage.",
         )
 
-    total_size = storage.get_file_size(doc.storage_path)
     safe_filename = re.sub(r"[^\w\.\-]", "_", doc.original_filename)
     mime_type = doc.mime_type or "application/pdf"
+    is_docx = safe_filename.lower().endswith(".docx") or "wordprocessingml" in mime_type.lower()
+
+    # Render inline PDF preview on-the-fly for Word documents when ?format=pdf is requested
+    if format == "pdf" and is_docx:
+        raw_stream = storage.get_file_stream(doc.storage_path)
+        try:
+            converted = DocumentConverter._convert_docx_to_pdf(raw_stream)
+        finally:
+            try:
+                raw_stream.close()
+            except Exception:
+                pass
+        preview_bytes = converted.pdf_stream.getvalue()
+        preview_name = re.sub(r"\.docx$", ".pdf", safe_filename, flags=re.IGNORECASE)
+        headers = {
+            "Accept-Ranges": "bytes",
+            "Content-Length": str(len(preview_bytes)),
+            "Content-Type": "application/pdf",
+            "Content-Disposition": f'inline; filename="{preview_name}"',
+        }
+        if request.method == "HEAD":
+            return Response(content=b"", status_code=status.HTTP_200_OK, headers=headers, media_type="application/pdf")
+        return Response(content=preview_bytes, status_code=status.HTTP_200_OK, headers=headers, media_type="application/pdf")
+
+    total_size = storage.get_file_size(doc.storage_path)
 
     # 3. Handle HEAD probe
     if request.method == "HEAD":

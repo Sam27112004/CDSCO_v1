@@ -77,71 +77,18 @@ interface SubPartDefinition {
 }
 
 function getSubPartsForTemplate(templateKey: string): SubPartDefinition[] {
-  switch (templateKey) {
-    case "covering_letter":
-      return [
-        { id: "letter", title: "Letter & Subject", fields: ["letter_date", "subject"] },
-        {
-          id: "signatory",
-          title: "Signatory Details",
-          fields: ["signatory_name", "signatory_designation", "signatory_email", "signatory_phone"],
-        },
-        { id: "enclosures", title: "Enclosures & Generate", fields: ["enclosures_text"] },
-      ];
-    case "essential_principles":
-      return [
-        { id: "ep_1_5", title: "Clauses 1–5 (General)", fields: ["clauses"] },
-        { id: "ep_6_10", title: "Clauses 6–10 (Special)", fields: ["clauses"] },
-        { id: "ep_11_15", title: "Clauses 11–15 (Clinical)", fields: ["clauses"] },
-        { id: "ep_sign", title: "Signatory & Generate", fields: ["signatory_name", "signatory_designation"] },
-      ];
-    case "declaration_of_conformity":
-      return [
-        { id: "doc_exec", title: "Execution Details", fields: ["declaration_date", "declaration_place"] },
-        { id: "doc_std", title: "Conformity & Standards", fields: ["conformity_route", "standards_applied"] },
-        { id: "doc_sign", title: "Signatory & Generate", fields: ["signatory_name", "signatory_title"] },
-      ];
-    case "non_commercial_undertaking":
-      return [
-        {
-          id: "ncu_batch",
-          title: "Test Batch Purpose",
-          fields: ["purpose", "quantity", "target_lab_or_institution"],
-        },
-        { id: "ncu_stmt", title: "Declaration Statement", fields: ["undertaking_text"] },
-        { id: "ncu_sign", title: "Signatory & Generate", fields: ["signatory_name", "signatory_designation"] },
-      ];
-    case "fifth_schedule_undertaking":
-      return [
-        { id: "fs_qms", title: "QMS Commitment", fields: ["qms_standard", "compliance_statement"] },
-        { id: "fs_sign", title: "Signatory & Generate", fields: ["signatory_name", "signatory_designation"] },
-      ];
-    case "tr6_fee_challan_summary":
-      return [
-        {
-          id: "tr6_pay",
-          title: "Challan & Fee",
-          fields: ["bharatkosh_challan_no", "payment_date", "fee_amount_inr", "bank_reference_no"],
-        },
-        { id: "tr6_codes", title: "Treasury Codes", fields: ["head_of_account", "ddo_code", "pao_code"] },
-        { id: "tr6_sign", title: "Signatory & Generate", fields: ["signatory_name"] },
-      ];
-    case "power_of_attorney_proforma":
-      return [
-        { id: "poa_exec", title: "Execution Details", fields: ["execution_date", "execution_place"] },
-        { id: "poa_notary", title: "Notary Attestation", fields: ["notary_name", "notary_registration_no"] },
-        {
-          id: "poa_sign",
-          title: "Dual Signatories & Generate",
-          fields: ["authorized_signatory_manufacturer", "authorized_signatory_agent"],
-        },
-      ];
-    default:
-      return [
-        { id: "gen_sign", title: "Signatory", fields: ["signatory_name", "signatory_designation"] },
-        { id: "gen_notes", title: "Notes & Generate", fields: ["notes"] },
-      ];
+  // Reserve sequential multi-part steps strictly for the 15-clause Essential Principles matrix;
+  // short 3-7 field statutory letters render on a single clean card without unnecessary Next clicks.
+  if (templateKey === "essential_principles") {
+    return [
+      { id: "ep_1_5", title: "Clauses 1–5 (General)", fields: ["clauses"] },
+      { id: "ep_6_10", title: "Clauses 6–10 (Special)", fields: ["clauses"] },
+      { id: "ep_11_15", title: "Clauses 11–15 (Clinical)", fields: ["clauses"] },
+      { id: "ep_sign", title: "Signatory & Generate", fields: ["signatory_name", "signatory_designation"] },
+    ];
   }
+
+  return [{ id: "single_step", title: "Form Particulars", fields: [] }];
 }
 
 interface DynamicFormRendererProps {
@@ -290,8 +237,9 @@ export function DynamicFormRenderer({
     }
   };
 
+  const isMultiPart = subParts.length > 1;
   const isPartVisible = (index: number) =>
-    viewMode === "ONE_PAGE" || activePartIndex === index;
+    !isMultiPart || viewMode === "ONE_PAGE" || activePartIndex === index;
 
   const renderClauseBatch = (startIndex: number, endIndex: number) => (
     <div className="space-y-3">
@@ -394,37 +342,39 @@ export function DynamicFormRenderer({
           </h3>
         </div>
 
-        {/* View Mode Switcher */}
-        <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-1 shrink-0 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => handleViewModeChange("SPLIT")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
-              viewMode === "SPLIT"
-                ? "bg-blue-600 text-white"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            <Columns className="h-3.5 w-3.5" />
-            <span>Split Steps</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleViewModeChange("ONE_PAGE")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
-              viewMode === "ONE_PAGE"
-                ? "bg-blue-600 text-white"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            <List className="h-3.5 w-3.5" />
-            <span>All on One Page</span>
-          </button>
-        </div>
+        {/* View Mode Switcher (only shown for multi-part checklists like Essential Principles) */}
+        {isMultiPart && (
+          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-1 shrink-0 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => handleViewModeChange("SPLIT")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                viewMode === "SPLIT"
+                  ? "bg-blue-600 text-white"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <Columns className="h-3.5 w-3.5" />
+              <span>Split Steps</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleViewModeChange("ONE_PAGE")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                viewMode === "ONE_PAGE"
+                  ? "bg-blue-600 text-white"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>All on One Page</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Sub-Part Progress Pills (Shown in Split Mode) */}
-      {viewMode === "SPLIT" && (
+      {/* Sub-Part Progress Pills (Shown in Split Mode for multi-part forms) */}
+      {isMultiPart && viewMode === "SPLIT" && (
         <div className="flex flex-wrap items-center gap-2">
           {subParts.map((part, idx) => {
             const isLocked = lockedParts.includes(idx);
@@ -487,7 +437,8 @@ export function DynamicFormRenderer({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {generationResult.mime_type === "application/pdf" && (
+              {(generationResult.mime_type === "application/pdf" ||
+                generationResult.original_filename?.toLowerCase().endsWith(".docx")) && (
                 <button
                   type="button"
                   onClick={() => setIsPreviewOpen(true)}
@@ -1231,8 +1182,9 @@ export function DynamicFormRenderer({
 
         {/* Action Controls Footer: Lock & Advance OR Generate */}
         <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-3 flex-wrap">
-          {viewMode === "SPLIT" && activePartIndex > 0 ? (
+          {isMultiPart && viewMode === "SPLIT" && activePartIndex > 0 ? (
             <button
+              key="back-part-btn"
               type="button"
               onClick={() => handleUnlockAndJump(activePartIndex - 1)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
@@ -1242,14 +1194,15 @@ export function DynamicFormRenderer({
             </button>
           ) : (
             <div className="text-[11px] text-slate-500">
-              {viewMode === "SPLIT"
+              {isMultiPart && viewMode === "SPLIT"
                 ? `Part ${activePartIndex + 1} of ${subParts.length} • Answers lock step by step`
-                : "One-Page Mode • All sections visible"}
+                : "Complete particulars above, then generate document"}
             </div>
           )}
 
-          {viewMode === "SPLIT" && !isLastPart ? (
+          {isMultiPart && viewMode === "SPLIT" && !isLastPart ? (
             <button
+              key="advance-part-btn"
               type="button"
               onClick={handleLockAndAdvance}
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
@@ -1259,7 +1212,9 @@ export function DynamicFormRenderer({
             </button>
           ) : (
             <button
-              type="submit"
+              key="submit-generate-btn"
+              type="button"
+              onClick={handleSubmit(onSubmit)}
               disabled={generateMutation.isPending || isSubmitting}
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50 transition-all cursor-pointer"
             >
@@ -1271,7 +1226,7 @@ export function DynamicFormRenderer({
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  <span>Lock &amp; Generate Document</span>
+                  <span>{isMultiPart ? "Lock & Generate Document" : "Generate Document"}</span>
                 </>
               )}
             </button>

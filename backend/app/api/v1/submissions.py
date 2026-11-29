@@ -43,6 +43,17 @@ from app.services.storage import StorageProvider, get_storage_provider
 router = APIRouter(prefix="/submissions", tags=["Submissions"])
 
 
+def _compact_link_metadata(raw_meta: dict | None) -> dict:
+    """Drops bulky per-page geometry arrays from slot link payloads for fast workspace loads."""
+    if not isinstance(raw_meta, dict):
+        return {}
+    return {
+        k: v
+        for k, v in raw_meta.items()
+        if k != "page_dimensions"
+    }
+
+
 def _build_entity_response(entity: SubmissionEntity, slot_map: dict) -> dict:
     """Helper formatting slot entity with blueprint regulatory guidance and evidence links."""
     slot_bp = slot_map.get(entity.slot_id, {})
@@ -72,7 +83,7 @@ def _build_entity_response(entity: SubmissionEntity, slot_map: dict) -> dict:
                 "original_filename": link.document.original_filename if link.document else None,
                 "file_size_bytes": link.document.file_size_bytes if link.document else None,
                 "page_count": link.document.page_count if link.document else None,
-                "extracted_metadata": link.document.extracted_metadata if link.document else {},
+                "extracted_metadata": _compact_link_metadata(link.document.extracted_metadata) if link.document else {},
             }
             for link in (entity.evidence_links or [])
         ],

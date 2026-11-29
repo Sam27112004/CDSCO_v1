@@ -169,9 +169,15 @@
       {% for variant in context.device.model_variants %}
       <tr>
         <td class="text-center">{{ loop.index }}</td>
+        {% if variant is mapping %}
+        <td class="mono">{{ variant.model_number | default("-") }}</td>
+        <td>{{ variant.model_name | default("Standard Variant") }}{% if variant.dimension_spec %} ({{ variant.dimension_spec }}){% endif %}</td>
+        <td>{{ variant.accessories_included | default(variant.pack_size, true) | default("Standard Accessories as per IFU") }}</td>
+        {% else %}
         <td class="mono">{{ variant }}</td>
         <td>{{ context.device.generic_name | default(context.device.brand_name, true) }} &ndash; Standard Variant</td>
         <td>Standard Accessories as per IFU</td>
+        {% endif %}
       </tr>
       {% endfor %}
     {% else %}

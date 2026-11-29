@@ -13,12 +13,13 @@
 
   .meta-banner {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     margin-bottom: 12pt;
   }
 
   .meta-banner td {
-    border: 1px solid #cbd5e0;
+    border: 0.75pt solid #cbd5e0;
     background-color: #f8fafc;
     padding: 5pt 8pt;
     font-size: 8.5pt;
@@ -71,7 +72,7 @@
 
 <!-- Document Heading -->
 <h1 class="doc-heading">Statutory Fee Challan &amp; BharatKosh Payment Summary</h1>
-<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: 2pt; margin-bottom: 10pt;">
   Treasury Rule 6 (TR-6) Pro-Forma &bull; Prescribed under the Second Schedule read with Rule {{ "34(1)" if is_import else "20(1)" }} of the Medical Devices Rules, 2017
 </p>
 
@@ -86,21 +87,27 @@
 
 <!-- BharatKosh / Treasury Transaction Highlights Card -->
 <div class="challan-card">
-  <table style="width: 100%; border: none; font-size: 9pt; line-height: 1.5;">
+  <table style="width: 100%; border: none; border-collapse: separate; border-spacing: 0; font-size: 9pt; line-height: 1.5;">
     <tr>
-      <td style="width: 50%; vertical-align: top; border: none; padding: 2pt 4pt;">
-        <strong>BharatKosh (NTRP) Transaction ID:</strong><br />
-        <span class="mono" style="font-size: 10.5pt; font-weight: 700; color: #0f172a;">
-          {{ form_data.bharatkosh_txn_id | default(form_data.transaction_id, true) | default("NTRP-" ~ context.submission.tracking_code | default("2026-000000")) }}
-        </span><br />
-        <strong>Bank Transaction Ref (UTR / PG ID):</strong>
-        <span class="mono">{{ form_data.bank_reference | default(form_data.utr_number, true) | default("SBI-EPAY-88291044") }}</span><br />
-        <strong>Payment Gateway / Mode:</strong> {{ form_data.payment_mode | default("Internet Banking (BharatKosh NTRP Gateway)") }}
+      <td style="width: 54%; vertical-align: top; border: none; padding: 2pt 6pt 2pt 2pt;">
+        <p style="margin: 0 0 4pt 0;">
+          <strong>BharatKosh (NTRP) Transaction ID:</strong><br />
+          <span class="mono" style="font-size: 10.5pt; font-weight: 700; color: #0f172a;">
+            {{ form_data.bharatkosh_txn_id | default(form_data.transaction_id, true) | default("NTRP-" ~ context.submission.tracking_code | default("2026-000000")) }}
+          </span>
+        </p>
+        <p style="margin: 0 0 4pt 0;">
+          <strong>Bank Transaction Ref (UTR / PG ID):</strong><br />
+          <span class="mono">{{ form_data.bank_reference | default(form_data.utr_number, true) | default("SBI-EPAY-88291044") }}</span>
+        </p>
+        <p style="margin: 0;">
+          <strong>Payment Gateway / Mode:</strong> {{ form_data.payment_mode | default("Internet Banking (BharatKosh NTRP Gateway)") }}
+        </p>
       </td>
-      <td style="width: 50%; vertical-align: top; border: none; padding: 2pt 4pt; text-align: right;">
-        <span class="badge-success">PAYMENT VERIFIED &bull; CREDITED</span><br /><br />
-        <strong>Deposit Date &amp; Time:</strong> {{ form_data.transaction_date | default(context.submission.submission_date, true) | default("2026-10-22") }}<br />
-        <strong>Depositor Legal Entity:</strong> {{ applicant_name }}
+      <td style="width: 46%; vertical-align: top; border: none; padding: 2pt 2pt 2pt 6pt; text-align: right;">
+        <p style="margin: 0 0 8pt 0; text-align: right;"><span class="badge-success">PAYMENT VERIFIED &bull; CREDITED</span></p>
+        <p style="margin: 0 0 4pt 0; text-align: right;"><strong>Deposit Date &amp; Time:</strong> {{ form_data.transaction_date | default(context.submission.submission_date, true) | default("2026-10-22") }}</p>
+        <p style="margin: 0; text-align: right;"><strong>Depositor Legal Entity:</strong> {{ applicant_name }}</p>
       </td>
     </tr>
   </table>
@@ -333,7 +340,15 @@
       {% if context.device.model_variants and context.device.model_variants is iterable and context.device.model_variants is not string %}
         <ul style="margin: 0; padding-left: 14pt;">
           {% for variant in context.device.model_variants %}
-            <li><strong>{{ variant }}</strong></li>
+            <li>
+              <strong>
+                {% if variant is mapping %}
+                  {{ variant.model_number | default("-") }} &ndash; {{ variant.model_name | default("Variant") }}{% if variant.dimension_spec %} ({{ variant.dimension_spec }}){% endif %}
+                {% else %}
+                  {{ variant }}
+                {% endif %}
+              </strong>
+            </li>
           {% endfor %}
         </ul>
       {% else %}

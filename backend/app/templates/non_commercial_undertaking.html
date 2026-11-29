@@ -15,12 +15,13 @@
 
   .meta-banner {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     margin-bottom: 12pt;
   }
 
   .meta-banner td {
-    border: 1px solid #cbd5e0;
+    border: 0.75pt solid #cbd5e0;
     background-color: #f8fafc;
     padding: 5pt 8pt;
     font-size: 8.5pt;
@@ -34,7 +35,8 @@
 
   .clause-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     margin-bottom: 12pt;
   }
 
@@ -85,17 +87,17 @@
 <!-- Document Title & Statutory Reference -->
 {% if mode == "test_license" %}
   <h1 class="doc-heading">Statutory Undertaking: Non-Commercial Test &amp; Evaluation</h1>
-  <p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+  <p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: 2pt; margin-bottom: 10pt;">
     Prescribed under Rule 31 (Form MD-12/13) &amp; Rule 40 (Form MD-16/17) of Medical Devices Rules, 2017
   </p>
 {% elif mode == "animal_tissue" %}
   <h1 class="doc-heading">Statutory Undertaking: Biological Safety &amp; TSE/BSE Controls</h1>
-  <p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+  <p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: 2pt; margin-bottom: 10pt;">
     Prescribed under Fourth Schedule Part III (Clause 6.4 / Clause 13) of Medical Devices Rules, 2017 &amp; ISO 22442 Series
   </p>
 {% else %}
   <h1 class="doc-heading">Statutory Undertaking: Non-Animal Origin &amp; TSE/BSE Freedom</h1>
-  <p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+  <p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: 2pt; margin-bottom: 10pt;">
     Prescribed under Fourth Schedule Part III (Clause 6.4 / Clause 13) of Medical Devices Rules, 2017
   </p>
 {% endif %}
@@ -147,7 +149,15 @@
       {% if context.device.model_variants and context.device.model_variants is iterable and context.device.model_variants is not string %}
         <ul style="margin: 0; padding-left: 14pt;">
           {% for variant in context.device.model_variants %}
-            <li><strong>{{ variant }}</strong></li>
+            <li>
+              <strong>
+                {% if variant is mapping %}
+                  {{ variant.model_number | default("-") }} &ndash; {{ variant.model_name | default("Variant") }}{% if variant.dimension_spec %} ({{ variant.dimension_spec }}){% endif %}
+                {% else %}
+                  {{ variant }}
+                {% endif %}
+              </strong>
+            </li>
           {% endfor %}
         </ul>
       {% else %}

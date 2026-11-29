@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -20,9 +21,7 @@ import { useSubmission, useDeleteSubmission } from "@/hooks/useSubmissions";
 import { HorizontalJourneyBar, isEntitySatisfied } from "@/components/workspace/HorizontalJourneyBar";
 import { RightGuideDrawer } from "@/components/workspace/RightGuideDrawer";
 import { SlotActionArea } from "@/components/workspace/SlotActionArea";
-import { PortalFieldsTab, PortalGuideMetadata } from "@/components/workspace/PortalFieldsTab";
-import { AssemblyCenterTab } from "@/components/workspace/AssemblyCenterTab";
-import { EvidenceVaultTab } from "@/components/workspace/EvidenceVaultTab";
+import type { PortalGuideMetadata } from "@/components/workspace/PortalFieldsTab";
 import { extractVaultDocuments } from "@/lib/evidence-vault";
 import {
   PathwayBadge,
@@ -30,6 +29,19 @@ import {
   StatusBadge,
 } from "@/components/submissions/StatusBadge";
 import { DeleteSubmissionModal } from "@/components/submissions/DeleteSubmissionModal";
+
+const PortalFieldsTab = dynamic(
+  () => import("@/components/workspace/PortalFieldsTab").then((m) => m.PortalFieldsTab),
+  { ssr: false }
+);
+const AssemblyCenterTab = dynamic(
+  () => import("@/components/workspace/AssemblyCenterTab").then((m) => m.AssemblyCenterTab),
+  { ssr: false }
+);
+const EvidenceVaultTab = dynamic(
+  () => import("@/components/workspace/EvidenceVaultTab").then((m) => m.EvidenceVaultTab),
+  { ssr: false }
+);
 
 const GUIDE_STORAGE_KEY = "cdsco_guide_drawer_open";
 

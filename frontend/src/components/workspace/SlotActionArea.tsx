@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import {
   FileText,
   FileCheck2,
@@ -11,13 +12,21 @@ import {
   Sparkles,
   Link2,
   Loader2,
+  Search,
 } from "lucide-react";
 import { Submission, SubmissionEntity, EvidenceLink } from "@/types/regulatory";
 import { useUnlinkEvidence, useLinkEvidence } from "@/hooks/useEvidence";
 import { extractVaultDocuments, formatFileSize } from "@/lib/evidence-vault";
 import { FileUploadDropzone } from "./FileUploadDropzone";
-import { DynamicFormRenderer } from "./DynamicFormRenderer";
-import { PdfViewerModal } from "./PdfViewerModal";
+
+const DynamicFormRenderer = dynamic(
+  () => import("./DynamicFormRenderer").then((m) => m.DynamicFormRenderer),
+  { ssr: false }
+);
+const PdfViewerModal = dynamic(
+  () => import("./PdfViewerModal").then((m) => m.PdfViewerModal),
+  { ssr: false }
+);
 
 interface SlotActionAreaProps {
   submission: Submission;
@@ -36,7 +45,8 @@ export function SlotActionArea({
   const unlinkEvidence = useUnlinkEvidence();
   const linkEvidence = useLinkEvidence();
   const [previewLink, setPreviewLink] = useState<EvidenceLink | null>(null);
-  const [selectedVaultDocId, setSelectedVaultDocId] = useState<string>("");
+  const [vaultSearchQuery, setVaultSearchQuery] = useState<string>("");
+  const [attachingDocId, setAttachingDocId] = useState<string | null>(null);
 
   const links = useMemo(
     () => entity.evidence_links || [],
@@ -52,53 +62,96 @@ export function SlotActionArea({
     ).filter((doc) => !linkedDocIds.has(doc.documentId));
   }, [links, submission.entities, submission.evidence_documents]);
 
-  const handleLinkFromVault = async () => {
-    const docId = selectedVaultDocId || reusableVaultDocs[0]?.documentId;
-    if (!docId) return;
+  const filteredVaultDocs = useMemo(() => {
+    const q = vaultSearchQuery.trim().toLowerCase();
+    if (!q) return reusableVaultDocs;
+    return reusableVaultDocs.filter(
+      (doc) =>
+        doc.documentTitle.toLowerCase().includes(q) ||
+        doc.originalFilename.toLowerCase().includes(q) ||
+        doc.links.some(
+          (l) =>
+            l.slotId.toLowerCase().includes(q) ||
+            l.slotTitle.toLowerCase().includes(q)
+        )
+    );
+  }, [reusableVaultDocs, vaultSearchQuery]);
+
+  const handleLinkFromVault = async (docId: string) => {
     try {
+      setAttachingDocId(docId);
       await linkEvidence.mutateAsync({
         submissionId: subId,
         evidenceDocumentId: docId,
         submissionEntityId: entity.id,
         dossierChapter: entity.chapter,
       });
-      setSelectedVaultDocId("");
+      setVaultSearchQuery("");
     } catch (err) {
       console.error("Failed to attach document from Evidence Vault:", err);
+    } finally {
+      setAttachingDocId(null);
     }
   };
 
   const renderVaultReusePicker = () => {
     if (reusableVaultDocs.length === 0) return null;
     return (
-      <div className="rounded-xl border border-slate-200 bg-white/80 p-3 flex flex-col sm:flex-row sm:items-center gap-2">
-        <span className="text-[11px] font-semibold text-slate-600 shrink-0">
-          Or reuse from Vault:
-        </span>
-        <select
-          value={selectedVaultDocId || reusableVaultDocs[0].documentId}
-          onChange={(e) => setSelectedVaultDocId(e.target.value)}
-          className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
-        >
-          {reusableVaultDocs.map((doc) => (
-            <option key={doc.documentId} value={doc.documentId}>
-              {doc.documentTitle} ({formatFileSize(doc.fileSizeBytes)})
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          onClick={handleLinkFromVault}
-          disabled={linkEvidence.isPending}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 shrink-0"
-        >
-          {linkEvidence.isPending ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Link2 className="h-3.5 w-3.5" />
-          )}
-          <span>Attach from Vault ({reusableVaultDocs.length})</span>
-        </button>
+      <div className="rounded-xl border border-slate-200 bg-white/90 p-3 space-y-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <span className="text-[11px] font-bold text-slate-700">
+            Or reuse existing document from Evidence Vault ({reusableVaultDocs.length})
+          </span>
+          <div className="relative sm:w-64">
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              value={vaultSearchQuery}
+              onChange={(e) => setVaultSearchQuery(e.target.value)}
+              placeholder="Search vault documents..."
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2.5 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {filteredVaultDocs.length === 0 ? (
+          <p className="text-[11px] text-slate-500 py-1">
+            No vault documents match &ldquo;{vaultSearchQuery}&rdquo;.
+          </p>
+        ) : (
+          <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-100">
+            {filteredVaultDocs.map((doc) => (
+              <div
+                key={doc.documentId}
+                className="flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-slate-50"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-800 truncate">
+                    {doc.documentTitle}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    <span className="font-mono">{doc.originalFilename}</span> •{" "}
+                    {formatFileSize(doc.fileSizeBytes)} • {doc.pageCount}{" "}
+                    {doc.pageCount === 1 ? "pg" : "pgs"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleLinkFromVault(doc.documentId)}
+                  disabled={linkEvidence.isPending}
+                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-60 shrink-0"
+                >
+                  {attachingDocId === doc.documentId ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Link2 className="h-3 w-3" />
+                  )}
+                  <span>Attach</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   };

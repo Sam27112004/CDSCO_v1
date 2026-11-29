@@ -69,6 +69,12 @@ export function PdfViewerModal({
   if (!isOpen) return null;
 
   const streamUrl = streamUrlOverride || `/api/v1/evidence/${documentId}/stream`;
+  const isDocx =
+    !streamUrlOverride &&
+    (originalFilename || "").toLowerCase().endsWith(".docx");
+  const viewerSrc = isDocx
+    ? `${streamUrl}?format=pdf#toolbar=1&navpanes=1&view=FitH`
+    : `${streamUrl}#toolbar=1&navpanes=1&view=FitH`;
 
   const copySha256 = () => {
     if (!sha256) return;
@@ -189,7 +195,7 @@ export function PdfViewerModal({
               href={streamUrl}
               download={originalFilename || "statutory_document.pdf"}
               className="rounded-lg p-2 text-slate-500 hover:text-blue-600 hover:bg-slate-200/60 transition-colors"
-              title="Download statutory PDF"
+              title={isDocx ? "Download original Word (.docx)" : "Download statutory PDF"}
             >
               <Download className="h-4 w-4" />
             </a>
@@ -227,10 +233,10 @@ export function PdfViewerModal({
 
           {/* Embedded PDF Stream */}
           <iframe
-            src={`${streamUrl}#toolbar=1&navpanes=1&view=FitH`}
+            src={viewerSrc}
             onLoad={() => setIsLoadingStream(false)}
             className="w-full h-full border-0"
-            title={`PDF Viewer - ${documentTitle}`}
+            title={`Document Viewer - ${documentTitle}`}
           />
         </div>
 

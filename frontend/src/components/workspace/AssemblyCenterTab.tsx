@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import {
   Archive,
   ArrowLeft,
@@ -28,8 +29,12 @@ import {
   useSubmissionJobs,
 } from "@/hooks/useDossierAssembly";
 import { ThresholdGauge } from "@/components/workspace/ThresholdGauge";
-import { PdfViewerModal } from "@/components/workspace/PdfViewerModal";
-import { PortalGuideMetadata } from "@/components/workspace/PortalFieldsTab";
+import type { PortalGuideMetadata } from "@/components/workspace/PortalFieldsTab";
+
+const PdfViewerModal = dynamic(
+  () => import("@/components/workspace/PdfViewerModal").then((m) => m.PdfViewerModal),
+  { ssr: false }
+);
 import {
   findMatchingEntityForChapter,
   formatFileSize,
@@ -115,7 +120,7 @@ export function AssemblyCenterTab({
   const [optimizeThreshold, setOptimizeThreshold] = useState<boolean>(true);
   const [forceSplit, setForceSplit] = useState<boolean>(false);
 
-  const [activeStepKey, setActiveStepKey] = useState<string>("COMPILE");
+  const [activeStepKey, setActiveStepKey] = useState<string>("");
   const [selectedItemCode, setSelectedItemCode] = useState<string | null>(null);
   const [showExemptItems, setShowExemptItems] = useState<boolean>(false);
 
@@ -163,17 +168,21 @@ export function AssemblyCenterTab({
       : allGroups.filter((g) => g.applicableCount > 0 || g.items.some((i) => i.is_applicable));
   }, [chapters, showExemptItems]);
 
-  // Default active chapter to the first applicable chapter when manifest loads
+  // Default initial active chapter once manifest loads; never override user's COMPILE selection
   useEffect(() => {
     if (chapterGroups.length > 0) {
-      const existsInGroups = chapterGroups.some((g) => g.key === activeStepKey);
-      if (activeStepKey !== "COMPILE" && !existsInGroups) {
+      if (!activeStepKey) {
         setActiveStepKey(chapterGroups[0].key);
-      } else if (activeStepKey === "COMPILE" && !polledJob) {
+      } else if (
+        activeStepKey !== "COMPILE" &&
+        !chapterGroups.some((g) => g.key === activeStepKey)
+      ) {
         setActiveStepKey(chapterGroups[0].key);
       }
+    } else if (!isLoadingManifest && !activeStepKey) {
+      setActiveStepKey("COMPILE");
     }
-  }, [chapterGroups, activeStepKey, polledJob]);
+  }, [chapterGroups, activeStepKey, isLoadingManifest]);
 
   const activeGroup = useMemo(
     () => chapterGroups.find((g) => g.key === activeStepKey) || null,

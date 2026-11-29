@@ -15,12 +15,13 @@
 
   .doc-meta-banner {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     margin-bottom: 10pt;
   }
 
   .doc-meta-banner td {
-    border: 1px solid #cbd5e0;
+    border: 0.75pt solid #cbd5e0;
     background-color: #f8fafc;
     padding: 5pt 8pt;
     font-size: 8.5pt;
@@ -51,7 +52,7 @@
 {% set contains_software = context.device.contains_software | default(false) %}
 
 <h1 class="doc-heading">Declaration of Conformity</h1>
-<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 10pt;">
+<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: 2pt; margin-bottom: 10pt;">
   Issued in accordance with Rule 34(4) &amp; Fourth Schedule Part I of the Medical Devices Rules, 2017 (India) and ISO/IEC 17050-1
 </p>
 
@@ -158,8 +159,13 @@
       {% for variant in context.device.model_variants %}
       <tr>
         <td class="text-center">{{ loop.index }}</td>
+        {% if variant is mapping %}
+        <td class="mono">{{ variant.model_number | default("-") }}</td>
+        <td>{{ variant.model_name | default("Licensed Model Variant") }}{% if variant.dimension_spec %} ({{ variant.dimension_spec }}){% endif %}</td>
+        {% else %}
         <td class="mono">{{ variant }}</td>
         <td>{{ context.device.generic_name | default(context.device.brand_name, true) }} &ndash; Licensed Model Variant</td>
+        {% endif %}
       </tr>
       {% endfor %}
     {% else %}

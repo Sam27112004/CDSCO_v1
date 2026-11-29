@@ -29,23 +29,22 @@
 
   .summary-strip {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     margin: 8pt 0 12pt 0;
   }
 
   .summary-strip td {
-    border: 1px solid #cbd5e0;
+    border: 0.75pt solid #cbd5e0;
     background-color: #f8fafc;
-    padding: 5pt 8pt;
+    padding: 6pt 8pt;
     font-size: 8.5pt;
-    text-align: center;
-    width: 33.33%;
+    vertical-align: top;
+    text-align: left;
   }
 
   .ep-matrix {
-    table-layout: fixed;
     width: 100%;
-    word-wrap: break-word;
   }
 
   .ep-matrix th,
@@ -225,7 +224,7 @@
 <h1 class="doc-heading">
   Essential Principles Checklist for Demonstrating Conformity to Safety and Performance
 </h1>
-<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: -6pt; margin-bottom: 12pt;">
+<p class="text-center" style="font-size: 8.5pt; color: #475569; margin-top: 2pt; margin-bottom: 12pt;">
   Pursuant to Rule 6 &amp; Fourth Schedule Appendix II of the Medical Devices Rules, 2017 (CDSCO Form {{ app_code }})
 </p>
 
@@ -256,9 +255,15 @@
 <!-- Summary Metrics Strip -->
 <table class="summary-strip">
   <tr>
-    <td><strong>Total Statutory Clauses</strong><br />{{ active_clauses | length }} Principles</td>
-    <td><strong>Applicable Principles</strong><br /><span style="color: #047857; font-weight: 700;">{{ applicable_count }} Complied</span></td>
-    <td><strong>Not Applicable (Justified)</strong><br /><span style="color: #475569; font-weight: 700;">{{ na_count }} Waived</span></td>
+    <td style="width: 34%;">
+      <strong>Total Clauses:</strong> {{ active_clauses | length }} Principles
+    </td>
+    <td style="width: 33%;">
+      <strong>Applicable:</strong> <span style="color: #047857; font-weight: 700;">{{ applicable_count }} Complied</span>
+    </td>
+    <td style="width: 33%;">
+      <strong>Not Applicable:</strong> <span style="color: #475569; font-weight: 700;">{{ na_count }} Waived</span>
+    </td>
   </tr>
 </table>
 
