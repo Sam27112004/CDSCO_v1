@@ -10,7 +10,7 @@
 ## Table of Contents
 
 1. [Executive Summary & Problem Solved](#1-executive-summary--problem-solved)
-2. [Working Application Walkthrough & Media Slots](#2-working-application-walkthrough--media-slots)
+2. [Working Application Walkthrough & Captured Media](#2-working-application-walkthrough--captured-media)
 3. [System Architecture & Processing Engines](#3-system-architecture--processing-engines)
 4. [Implemented REST API Reference](#4-implemented-rest-api-reference)
 5. [Database & Storage Design](#5-database--storage-design)
@@ -38,23 +38,17 @@ Preparing a regulatory filing under **India's Medical Devices Rules, 2017 (MDR 2
 
 ---
 
-## 2. Working Application Walkthrough & Media Slots
-
-> [!NOTE]
-> **Media Insertion Guide:** Save captured screenshots (`1440x900` PNGs) under `docs/screenshots/` and the end-to-end screen recording under `docs/media/cdsco_demo_walkthrough.mp4` using the exact filenames below so every link in this documentation resolves automatically.
+## 2. Working Application Walkthrough & Captured Media
 
 ### Screen Recording (End-to-End Walkthrough)
-- **Demo Video File:** [`docs/media/cdsco_demo_walkthrough.mp4`](docs/media/cdsco_demo_walkthrough.mp4) *(Pending capture — recommended 3–4 minute walkthrough covering Dashboard -> Onboarding -> Engine 1 PDF/DOCX Generation -> SUGAM Details -> Evidence Vault -> Compile & Export 10MB).*
+- **Demo Video File:** [`docs/media/cdsco_demo_walkthrough.mp4`](media/cdsco_demo_walkthrough.mp4) *(End-to-end automated walkthrough recording covering Dashboard -> 6-Question Onboarding -> Engine 1 PDF/DOCX Generation -> SUGAM Details -> Evidence Vault -> Compile & Export 10MB).*
 
 ---
 
 ### 2.1 Submissions Dashboard (`/`)
 Displays live filings (`Total Filings`, `In Progress`, `Ready for SUGAM`, `Needs Attention`), interactive summary-strip filters, keyword/pathway filters, progress percentages, and plain-language stage tags (`1. Applicant & Fee Setup` through `Ready to File`).
 
-- **Screenshot Slot:** `docs/screenshots/01_dashboard.png`
-<!-- Uncomment when captured:
 ![Submissions Dashboard](screenshots/01_dashboard.png)
--->
 
 ---
 
@@ -67,13 +61,9 @@ Collects application setup one question at a time with linear progress tracking 
 5. Saved organization profile cards or manual company entry.
 6. Tailored journey preview (`Start Guided Workspace` with persistent loading indicator and cache hydration).
 
-- **Screenshot Slots:**
-  - `docs/screenshots/02_onboarding_pathway_and_risk.png`
-  - `docs/screenshots/03_onboarding_summary.png`
-<!-- Uncomment when captured:
 ![Onboarding Pathway and Risk Selection](screenshots/02_onboarding_pathway_and_risk.png)
+
 ![Onboarding Launch Summary](screenshots/03_onboarding_summary.png)
--->
 
 ---
 
@@ -82,10 +72,7 @@ Keeps form controls uncluttered in the center canvas while moving statutory expl
 - **Row 1 (Unified Section Bar):** Filing sections (`1. Legal & Setup`, `2. Certificates & QMS`, `3. Plant Master`, `4. Device Master`, `5. Undertakings`), `SUGAM Details`, `Compile & Export (10MB)`, `Evidence Vault`, plus searchable `All Steps` menu.
 - **Row 2 (Active Section Progress Bar & Named Step Chips):** Live progress bar (`X/Y (%)`) and directly clickable step chips allowing instant navigation across both completed and pending steps.
 
-- **Screenshot Slot:** `docs/screenshots/04_workspace_guided_steps.png`
-<!-- Uncomment when captured:
 ![Unified Workspace and Guided Steps](screenshots/04_workspace_guided_steps.png)
--->
 
 ---
 
@@ -94,43 +81,30 @@ Slots supporting dual fulfillment allow switching between **Upload File** and **
 - Generates clean A4 statutory PDFs (with PyMuPDF Story table layout aligned cleanly across Windows/Linux) and Word `.docx` Power of Attorney pro-formas (`2.5"` top stamp-paper margin clearance).
 - Keeps confirmation and `Preview` / `Download` actions on screen after generation so the user can inspect the document inside the `PdfViewerModal` (including on-the-fly `?format=pdf` inline preview for `.docx`) before moving to the next step.
 
-- **Screenshot Slots:**
-  - `docs/screenshots/05_engine1_pdf_preview.png`
-  - `docs/screenshots/06_engine1_docx_preview.png`
-<!-- Uncomment when captured:
 ![Engine 1 Generated PDF Verification Modal](screenshots/05_engine1_pdf_preview.png)
+
 ![Power of Attorney Word Document Preview](screenshots/06_engine1_docx_preview.png)
--->
 
 ---
 
 ### 2.5 SUGAM Web-Form Details (`PortalFieldsTab`)
 Captures structured portal inputs (`Treasury & Modality`, `Agent & Foreign Site` / `Domestic Mfg Site`, `Device Identity`, `Model Variants`, conditional `Tech & Clinical Specs`, and `Review & Sync`) with immediate backend persistence on `Save, Lock & Continue`, `Split Steps | All on One Page` view toggle, conditional predicate hiding, and live Right Guide slot links.
 
-- **Screenshot Slot:** `docs/screenshots/07_sugam_webform_details.png`
-<!-- Uncomment when captured:
 ![SUGAM Web-Form Details and Synchronized Guide](screenshots/07_sugam_webform_details.png)
--->
 
 ---
 
 ### 2.6 Evidence Vault & Cross-Step Reuse (`EvidenceVaultTab`)
 Central deduplicated listing of all uploaded or generated documents in the submission, displaying file size, page count, active requirement links, inline PDF/DOCX verification, and searchable `Reuse in Step` / `Attach from Vault` controls.
 
-- **Screenshot Slot:** `docs/screenshots/08_evidence_vault_reuse.png`
-<!-- Uncomment when captured:
 ![Evidence Vault and Searchable Cross-Step Reuse](screenshots/08_evidence_vault_reuse.png)
--->
 
 ---
 
 ### 2.7 Compile & Export — 10.0 MB Master Dossier Compiler (`AssemblyCenterTab`)
 Opens directly to **Device Master File (DMF)** and **Plant Master File (PMF)** compilation with source readiness status, continuous Bates prefix configuration, live job polling, **10.0 MB SUGAM Threshold Gauge**, and artifact preview/download.
 
-- **Screenshot Slot:** `docs/screenshots/09_compile_and_10mb_gauge.png`
-<!-- Uncomment when captured:
 ![Compile and Export 10MB Threshold Gauge](screenshots/09_compile_and_10mb_gauge.png)
--->
 
 ---
 

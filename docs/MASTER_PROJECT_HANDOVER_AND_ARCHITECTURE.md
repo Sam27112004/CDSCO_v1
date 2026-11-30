@@ -550,7 +550,7 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │   │   └── 05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md
 │   ├── technical_reference/               # Formal Engineering Specifications (01 through 08)
 │   ├── MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md # THIS MASTER DOCUMENT
-│   ├── PROJECT_DOCUMENTATION.md           # Consolidated project overview, walkthrough & media slots
+│   ├── PROJECT_DOCUMENTATION.md           # Consolidated project overview, walkthrough & captured media
 │   ├── project-status.md                  # Granular task tracking & milestone checklist
 │   └── README.md                          # Documentation index
 │
@@ -640,7 +640,7 @@ The project includes exhaustive documentation covering all aspects from business
 
 ### 10.1 Primary Documentation (`docs/`) & Product Design (`docs/product_design/`)
 - [docs/README.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/README.md): Central index organizing all product, architecture, and technical reference manuals.
-- [PROJECT_DOCUMENTATION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md): Consolidated project report, workflow walkthrough (with prepared screenshot and demo video slots), API reference, and Phase 3 handover summary.
+- [PROJECT_DOCUMENTATION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md): Consolidated project report, workflow walkthrough (with embedded screenshots and demo recording), API reference, and Phase 3 handover summary.
 - [01_PROJECT_CONCEPT_AND_VISION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/01_PROJECT_CONCEPT_AND_VISION.md): Executive vision, business case, core pain points in Indian medical device licensing, platform overview, and ROI.
 - [02_USER_REQUIREMENTS_AND_CAPABILITIES.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/02_USER_REQUIREMENTS_AND_CAPABILITIES.md): Detailed user personas (Authorized Indian Agent, Foreign Legal Manufacturer, Lead RA Specialist), user stories, and Jobs-to-be-Done (JTBD).
 - [03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md): **Active UI/UX Baseline** — Questionnaire-first onboarding, Unified Section Workspace (Section Bar + Progress Bar + Named Step Chips + Right Guide Drawer), Split Step-by-Step Sub-Parts + One-Page Toggle, Chapter-by-Chapter DMF/PMF Builder, and Searchable Linked Evidence Vault.

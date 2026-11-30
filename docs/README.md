@@ -3,7 +3,7 @@
 
 > [!IMPORTANT]
 > **Start Here for Handover & Evaluation:**
-> 1. **[`PROJECT_DOCUMENTATION.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md)** — Complete project overview, working application walkthrough (with screenshot & video slots), Engine 1/2 summary, REST API table, setup commands, and packaging guide.
+> 1. **[`PROJECT_DOCUMENTATION.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md)** — Complete project overview, working application walkthrough (with screenshots & demo recording), Engine 1/2 summary, REST API table, setup commands, and packaging guide.
 > 2. **[`MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md)** — Deep technical engineering manual (repository file map, data model internals, PyMuPDF/WeasyPrint fallback mechanics, developer pitfalls, and architecture).
 > 3. **[`project-status.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/project-status.md)** — Live checklist tracking completed Phase 1 & Phase 2 tasks and scheduled Phase 3 backlog.
 
@@ -13,7 +13,7 @@
 
 | Document | Focus & Audience | Link |
 | :--- | :--- | :--- |
-| **Project Documentation** | Consolidated product report, working application walkthrough, API inventory, setup quickstart, and visual media slots | [PROJECT_DOCUMENTATION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md) |
+| **Project Documentation** | Consolidated product report, working application walkthrough, API inventory, setup quickstart, and captured media | [PROJECT_DOCUMENTATION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md) |
 | **Master Handover & Architecture** | Comprehensive engineering architecture, internal mechanics, repository map, and troubleshooting playbook | [MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md) |
 | **Live Engineering Status** | Granular Phase 1, Phase 2, and Phase 3 milestone checklist | [project-status.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/project-status.md) |
 
