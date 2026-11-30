@@ -550,6 +550,7 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │   ├── 04_CONCEPTUAL_SYSTEM_DESIGN.md     # Pre-implementation architectural blueprints
 │   ├── 05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md # Comparative form matrices
 │   ├── MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md # THIS MASTER DOCUMENT
+│   ├── PROJECT_DOCUMENTATION.md           # Consolidated project overview, walkthrough & media slots
 │   ├── project-status.md                  # Granular task tracking & milestone checklist
 │   └── README.md                          # Documentation index
 │
@@ -589,8 +590,10 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │       ├── test_storage.py                # LocalStorageProvider file ops
 │       └── test_undertakings_template.py  # Non-commercial & Fifth Schedule templates
 │
-├── docker-compose.yml                     # Multi-service container orchestration
-├── Dockerfile                             # Multi-stage production container definition
+├── .env.example                           # Environment variable template for local setup
+├── .gitignore                             # Git exclusion rules (.venv, node_modules, .next, storage, zips)
+├── docker-compose.yml                     # Multi-service container orchestration (db, backend, frontend)
+├── pytest.ini                             # Pytest configuration for backend API and unit suites
 └── README.md                              # Root project quickstart guide
 ```
 
@@ -675,7 +678,7 @@ npm run build      # Must successfully compile and generate all Next.js static p
 
 1. **Database Port Conflict:**
    *Issue:* Trying to connect to port `5432` fails or connects to a local developer database.
-   *Solution:* This project strictly uses port `5433` to prevent collisions with pre-installed PostgreSQL instances. Verify `.env` points to `postgresql+asyncpg://cdsco_user:cdsco_password@localhost:5433/cdsco_db`.
+   *Solution:* This project strictly uses port `5433` to prevent collisions with pre-installed PostgreSQL instances. Verify `.env` points to `postgresql+asyncpg://cdsco_user:cdsco_password@localhost:5433/cdsco_dossier_db`.
 2. **WeasyPrint Windows GTK3 Cairo Error:**
    *Issue:* On Windows, WeasyPrint may raise `OSError: cannot load library 'gobject-2.0-0'`.
    *Solution:* You do NOT need to install GTK3. `GeneratorService` automatically detects this and falls back to `pymupdf.Story`, compiling the PDF cleanly in memory without breaking test runs or local development.
@@ -691,7 +694,8 @@ npm run build      # Must successfully compile and generate all Next.js static p
 
 The project includes exhaustive documentation covering all aspects from business strategy to low-level byte streaming. Below is the directory of all reference files:
 
-### 10.1 Business & Presentation Suite (`docs/`)
+### 10.1 Primary Documentation & Product Suite (`docs/`)
+- [PROJECT_DOCUMENTATION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md): Consolidated project report, workflow walkthrough (with prepared screenshot and demo video slots), API reference, and Phase 3 handover summary.
 - [01_PROJECT_CONCEPT_AND_VISION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/01_PROJECT_CONCEPT_AND_VISION.md): The executive vision, business case, core pain points in Indian medical device licensing, platform overview, and ROI.
 - [02_USER_REQUIREMENTS_AND_CAPABILITIES.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/02_USER_REQUIREMENTS_AND_CAPABILITIES.md): Detailed user personas (Authorized Indian Agent, Foreign Legal Manufacturer, Lead RA Specialist), user stories, and Jobs-to-be-Done (JTBD).
 - [03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md): Initial Phase 1 UI wireframe specification (Portfolio Dashboard, 3-Step Setup Wizard, Split-Screen Entity Workspace).

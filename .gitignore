@@ -11,6 +11,7 @@ __pycache__/
 *.so
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
 .mypy_cache/
 .ruff_cache/
@@ -20,11 +21,13 @@ htmlcov/
 .env.local
 .env.*.local
 
-# Storage & artifacts
+# Storage, handover archives & local artifacts
 /storage/
+/backend/storage/
 /uploads/
 /scratch/
 *.log
+*.zip
 
 # Node & Next.js
 node_modules/
