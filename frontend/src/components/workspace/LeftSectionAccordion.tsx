@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   CheckCircle2,
   ChevronDown,
@@ -168,6 +168,41 @@ export function LeftSectionAccordion({
   onSelectStage,
   onSelectSlot,
 }: LeftSectionAccordionProps) {
+  const [expandedStageKey, setExpandedStageKey] = useState<string | null>(
+    activeStage?.key || null
+  );
+  const prevStageKeyRef = useRef<string | null>(activeStage?.key || null);
+  const prevTabRef = useRef<WorkspaceSectionMode>(activeWorkspaceTab);
+
+  // Sync expanded section only when active stage or tab transitions externally
+  useEffect(() => {
+    const nextKey = activeStage?.key || null;
+    if (
+      activeWorkspaceTab === "CHECKLIST" &&
+      (prevStageKeyRef.current !== nextKey || prevTabRef.current !== "CHECKLIST")
+    ) {
+      setExpandedStageKey(nextKey);
+    }
+    prevStageKeyRef.current = nextKey;
+    prevTabRef.current = activeWorkspaceTab;
+  }, [activeStage?.key, activeWorkspaceTab]);
+
+  const handleHeaderClick = (stage: JourneyStage) => {
+    const isCurrentlyExpanded =
+      activeWorkspaceTab === "CHECKLIST" && expandedStageKey === stage.key;
+
+    if (isCurrentlyExpanded) {
+      // Clicking the active expanded section collapses it
+      setExpandedStageKey(null);
+      return;
+    }
+
+    setExpandedStageKey(stage.key);
+    if (activeStage?.key !== stage.key || activeWorkspaceTab !== "CHECKLIST") {
+      onSelectStage(stage);
+    }
+  };
+
   if (isCollapsed) {
     return (
       <aside className="hidden md:flex w-11 shrink-0 flex-col items-center border-r border-slate-200 bg-white py-3 gap-2">
@@ -231,10 +266,13 @@ export function LeftSectionAccordion({
         </button>
       </div>
 
-      {/* Accordion List: Only the active section expands */}
+      {/* Accordion List: Only one section expands at a time; clicking it again collapses it */}
       <nav className="flex-1 overflow-y-auto p-2 space-y-1">
         {stages.map((stage) => {
           const isExpanded =
+            activeWorkspaceTab === "CHECKLIST" &&
+            expandedStageKey === stage.key;
+          const isCurrentActiveStage =
             activeWorkspaceTab === "CHECKLIST" &&
             activeStage?.key === stage.key;
           const isComplete =
@@ -248,7 +286,7 @@ export function LeftSectionAccordion({
             <div
               key={stage.key}
               className={`rounded-xl border transition-colors ${
-                isExpanded
+                isExpanded || isCurrentActiveStage
                   ? "border-blue-200 bg-blue-50/30"
                   : "border-transparent hover:bg-slate-50"
               }`}
@@ -256,7 +294,8 @@ export function LeftSectionAccordion({
               {/* Section Header Row */}
               <button
                 type="button"
-                onClick={() => onSelectStage(stage)}
+                aria-expanded={isExpanded}
+                onClick={() => handleHeaderClick(stage)}
                 className="w-full flex items-center justify-between gap-2 px-2.5 py-2 text-left"
               >
                 <div className="flex items-center gap-2 min-w-0">
@@ -267,7 +306,7 @@ export function LeftSectionAccordion({
                   )}
                   <span
                     className={`text-xs font-bold truncate ${
-                      isExpanded
+                      isExpanded || isCurrentActiveStage
                         ? "text-blue-900"
                         : isComplete
                         ? "text-emerald-800"
@@ -280,7 +319,7 @@ export function LeftSectionAccordion({
 
                 <span
                   className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-mono font-semibold ${
-                    isExpanded
+                    isExpanded || isCurrentActiveStage
                       ? "bg-blue-100 text-blue-800"
                       : isComplete
                       ? "bg-emerald-100 text-emerald-700"
