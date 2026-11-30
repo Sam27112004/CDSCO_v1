@@ -504,18 +504,20 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │   │   │   ├── page.tsx                   # Submissions Dashboard (summary strip, stage table)
 │   │   │   └── submissions/
 │   │   │       ├── new/page.tsx           # 6-Question Plain-Language Onboarding Questionnaire
-│   │   │       └── [id]/page.tsx          # Focused Clean Journey Workspace (Journey + Guide)
+│   │   │       └── [id]/
+│   │   │           ├── loading.tsx        # Workspace route-transition loading spinner
+│   │   │           └── page.tsx           # Focused Clean Journey Workspace (Journey + Guide)
 │   │   ├── components/                    # Reusable React Components
 │   │   │   ├── layout/                    # Navbar and global top navigation
 │   │   │   ├── submissions/               # Status badges, deletion modals
 │   │   │   └── workspace/                 # Workspace-specific components
-│   │   │       ├── AssemblyCenterTab.tsx  # Chapter-by-Chapter DMF/PMF Builder & 10MB Assembly
+│   │   │       ├── AssemblyCenterTab.tsx  # Direct DMF/PMF 10MB Compile & Export console
 │   │   │       ├── ChecklistTree.tsx      # Legacy Phase 1 checklist tree (superseded by Journey Bar)
-│   │   │       ├── DynamicFormRenderer.tsx # Engine 1 Split Sub-Part Questionnaire + View Toggle
-│   │   │       ├── EvidenceVaultTab.tsx   # Linked-document Evidence Vault & cross-slot reuse
+│   │   │       ├── DynamicFormRenderer.tsx # Engine 1 Guided Questionnaire + View Toggle
+│   │   │       ├── EvidenceVaultTab.tsx   # Linked-document Evidence Vault & searchable reuse
 │   │   │       ├── FileUploadDropzone.tsx # Drag-and-drop vault ingestion dropzone
 │   │   │       ├── GuidanceCard.tsx       # Legacy guidance card (superseded by RightGuideDrawer)
-│   │   │       ├── HorizontalJourneyBar.tsx # Top stage journey stepper + Jump-to-Step popover
+│   │   │       ├── HorizontalJourneyBar.tsx # Unified Section Tabs, Progress Bar & Named Step Chips
 │   │   │       ├── PdfViewerModal.tsx     # In-browser zero-dependency PDF viewer
 │   │   │       ├── PortalFieldsTab.tsx    # SUGAM Web-Form Split Sub-Parts + Guide Sync
 │   │   │       ├── RightGuideDrawer.tsx   # Collapsible contextual regulatory guide rail

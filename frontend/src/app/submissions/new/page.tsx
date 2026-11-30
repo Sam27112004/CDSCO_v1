@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,6 +19,7 @@ import {
   FlaskConical,
   HelpCircle,
   EyeOff,
+  Loader2,
 } from "lucide-react";
 import { useCreateSubmission } from "@/hooks/useSubmissions";
 import { useProfiles, useCreateProfile } from "@/hooks/useProfiles";
@@ -139,11 +141,13 @@ type QuestionStep = 1 | 2 | 3 | 4 | 5 | 6;
 
 export default function OnboardingQuestionnairePage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const createSubmission = useCreateSubmission();
   const createProfile = useCreateProfile();
   const { data: profiles } = useProfiles();
 
   const [step, setStep] = useState<QuestionStep>(1);
+  const [isLaunching, setIsLaunching] = useState<boolean>(false);
 
   // Q1: Intent & Modality
   const [selectedPathway, setSelectedPathway] = useState<string>("MD-14");
@@ -278,6 +282,7 @@ export default function OnboardingQuestionnairePage() {
     }
 
     try {
+      setIsLaunching(true);
       let resolvedApplicantId: string | undefined =
         profileMode === "SAVED" && activePathway.isImport ? agentProfileId || undefined : undefined;
       let resolvedMfgId: string | undefined =
@@ -364,8 +369,10 @@ export default function OnboardingQuestionnairePage() {
         site_profile_id: resolvedSiteId,
       });
 
+      queryClient.setQueryData(["submission", result.id], result);
       router.push(`/submissions/${result.id}`);
     } catch (err: unknown) {
+      setIsLaunching(false);
       const msg = err instanceof Error ? err.message : "Failed to initialize submission workspace.";
       setSubmissionError(msg);
     }
@@ -1083,14 +1090,21 @@ export default function OnboardingQuestionnairePage() {
             ) : (
               <button
                 type="button"
-                disabled={createSubmission.isPending}
+                disabled={isLaunching || createSubmission.isPending}
                 onClick={handleLaunchWorkspace}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-70 transition-colors"
               >
-                <span>
-                  {createSubmission.isPending ? "Creating Journey..." : "Start Guided Workspace"}
-                </span>
-                <ArrowRight className="h-4 w-4" />
+                {isLaunching || createSubmission.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Opening Guided Workspace...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Start Guided Workspace</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </button>
             )}
           </div>

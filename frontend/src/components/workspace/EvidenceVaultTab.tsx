@@ -50,13 +50,12 @@ export function EvidenceVaultTab({
   const [searchQuery, setSearchQuery] = useState("");
   const [previewDoc, setPreviewDoc] = useState<VaultDocumentEntry | null>(null);
   const [linkingDocId, setLinkingDocId] = useState<string | null>(null);
-  const [targetEntityIdForLink, setTargetEntityIdForLink] = useState<string>("");
+  const [linkStepSearch, setLinkStepSearch] = useState("");
   const [showUploadPanel, setShowUploadPanel] = useState(false);
+  const [uploadStepSearch, setUploadStepSearch] = useState("");
 
   const defaultUploadTarget = useMemo(() => {
-    const missing = entities.find(
-      (e) => (e.evidence_links?.length || 0) === 0
-    );
+    const missing = entities.find((e) => (e.evidence_links?.length || 0) === 0);
     return missing?.id || entities[0]?.id || "";
   }, [entities]);
 
@@ -65,6 +64,16 @@ export function EvidenceVaultTab({
     const targetId = uploadTargetEntityId || defaultUploadTarget;
     return entities.find((e) => e.id === targetId) || entities[0];
   }, [entities, uploadTargetEntityId, defaultUploadTarget]);
+
+  const filteredUploadTargets = useMemo(() => {
+    const q = uploadStepSearch.trim().toLowerCase();
+    if (!q) return entities;
+    return entities.filter(
+      (e) =>
+        e.slot_title.toLowerCase().includes(q) ||
+        e.slot_id.toLowerCase().includes(q)
+    );
+  }, [entities, uploadStepSearch]);
 
   const filteredDocs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -88,22 +97,22 @@ export function EvidenceVaultTab({
 
   const handleOpenLinker = (doc: VaultDocumentEntry) => {
     setLinkingDocId(doc.documentId);
-    const linkedIds = new Set(doc.links.map((l) => l.entityId));
-    const firstUnlinked = entities.find((e) => !linkedIds.has(e.id));
-    setTargetEntityIdForLink(firstUnlinked?.id || entities[0]?.id || "");
+    setLinkStepSearch("");
   };
 
-  const handleConfirmLink = async (doc: VaultDocumentEntry) => {
-    if (!targetEntityIdForLink) return;
-    const targetEntity = entities.find((e) => e.id === targetEntityIdForLink);
+  const handleAttachToStep = async (
+    doc: VaultDocumentEntry,
+    targetEntity: SubmissionEntity
+  ) => {
     try {
       await linkMutation.mutateAsync({
         submissionId: submission.id,
         evidenceDocumentId: doc.documentId,
-        submissionEntityId: targetEntityIdForLink,
-        dossierChapter: targetEntity?.chapter,
+        submissionEntityId: targetEntity.id,
+        dossierChapter: targetEntity.chapter,
       });
       setLinkingDocId(null);
+      setLinkStepSearch("");
     } catch (err) {
       console.error("Failed to link vault document:", err);
     }
@@ -157,37 +166,74 @@ export function EvidenceVaultTab({
         </button>
       </div>
 
-      {/* Inline Upload & Link Drawer (Respects API boundary: uploads link to a selected requirement) */}
+      {/* Inline Upload & Link Drawer with Searchable Step Picker */}
       {showUploadPanel && selectedUploadEntity && (
         <div className="rounded-2xl border border-blue-200 bg-white p-5 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-blue-700 flex items-center gap-1.5">
-                <UploadCloud className="h-4 w-4" />
-                <span>Upload File &amp; Attach to Requirement</span>
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Select the primary requirement step this file satisfies. You can reuse it across other steps right after.
-              </p>
-            </div>
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-blue-700 flex items-center gap-1.5">
+              <UploadCloud className="h-4 w-4" />
+              <span>Upload File &amp; Attach to Step</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Search and select the primary step this file satisfies, then upload below.
+            </p>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Target Requirement Step
-            </label>
-            <select
-              value={selectedUploadEntity.id}
-              onChange={(e) => setUploadTargetEntityId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            >
-              {entities.map((ent) => (
-                <option key={ent.id} value={ent.id}>
-                  Slot {ent.slot_id} - {ent.slot_title}
-                  {(ent.evidence_links?.length || 0) > 0 ? " (Already Satisfied)" : " (Pending)"}
-                </option>
-              ))}
-            </select>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-700">
+                Selected Step:{" "}
+                <strong className="text-blue-700">
+                  {selectedUploadEntity.slot_title}
+                </strong>
+              </span>
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={uploadStepSearch}
+                onChange={(e) => setUploadStepSearch(e.target.value)}
+                placeholder="Search target requirement step..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
+              {filteredUploadTargets.map((ent) => {
+                const isSelected = ent.id === selectedUploadEntity.id;
+                const isDone = (ent.evidence_links?.length || 0) > 0;
+                return (
+                  <button
+                    key={ent.id}
+                    type="button"
+                    onClick={() => setUploadTargetEntityId(ent.id)}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
+                      isSelected
+                        ? "bg-blue-50 text-blue-900 font-semibold"
+                        : "hover:bg-slate-50 text-slate-700"
+                    }`}
+                  >
+                    <span className="truncate">{ent.slot_title}</span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        isDone
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {isDone ? "Done" : "Pending"}
+                    </span>
+                  </button>
+                );
+              })}
+              {filteredUploadTargets.length === 0 && (
+                <p className="p-3 text-center text-xs text-slate-400">
+                  No steps match &ldquo;{uploadStepSearch}&rdquo;.
+                </p>
+              )}
+            </div>
           </div>
 
           <FileUploadDropzone
@@ -206,7 +252,7 @@ export function EvidenceVaultTab({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by document title, filename, or slot ID..."
+            placeholder="Search by document title, filename, or step..."
             className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
           />
         </div>
@@ -214,13 +260,12 @@ export function EvidenceVaultTab({
         <div className="text-xs text-slate-500 font-medium">
           <strong className="text-slate-900">{vaultDocs.length}</strong> unique{" "}
           {vaultDocs.length === 1 ? "document" : "documents"} •{" "}
-          <strong className="text-slate-900">{totalLinksCount}</strong> active slot{" "}
-          {totalLinksCount === 1 ? "link" : "links"} across{" "}
-          <strong className="text-slate-900">{entities.length}</strong> requirements
+          <strong className="text-slate-900">{totalLinksCount}</strong> active step{" "}
+          {totalLinksCount === 1 ? "link" : "links"}
         </div>
       </div>
 
-      {/* Documents List / Table */}
+      {/* Documents List */}
       {filteredDocs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center space-y-2">
           <Archive className="h-8 w-8 text-slate-300 mx-auto" />
@@ -231,7 +276,7 @@ export function EvidenceVaultTab({
           </h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
             {vaultDocs.length === 0
-              ? "Upload or generate statutory documents in Guided Filing Steps or click 'Upload & Link New File' above."
+              ? "Upload or generate statutory documents in your filing steps or click 'Upload & Link New File' above."
               : "Try clearing the search query or searching by filename."}
           </p>
         </div>
@@ -243,9 +288,20 @@ export function EvidenceVaultTab({
             const availableTargets = entities.filter(
               (e) => !linkedEntityIds.has(e.id)
             );
+            const stepQ = linkStepSearch.trim().toLowerCase();
+            const matchingTargets = stepQ
+              ? availableTargets.filter(
+                  (e) =>
+                    e.slot_title.toLowerCase().includes(stepQ) ||
+                    e.slot_id.toLowerCase().includes(stepQ)
+                )
+              : availableTargets;
 
             return (
-              <div key={doc.documentId} className="p-4 sm:p-5 space-y-3 hover:bg-slate-50/40 transition-colors">
+              <div
+                key={doc.documentId}
+                className="p-4 sm:p-5 space-y-3 hover:bg-slate-50/40 transition-colors"
+              >
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                   {/* Document Identity */}
                   <div className="flex items-start gap-3 min-w-0">
@@ -290,7 +346,7 @@ export function EvidenceVaultTab({
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                     >
                       <Eye className="h-3.5 w-3.5 text-blue-600" />
-                      <span>Verify PDF</span>
+                      <span>Verify</span>
                     </button>
 
                     {availableTargets.length > 0 && (
@@ -310,7 +366,7 @@ export function EvidenceVaultTab({
                   </div>
                 </div>
 
-                {/* Expandable Linked Requirement Tags */}
+                {/* Linked Requirement Tags */}
                 <div className="flex items-center gap-2 flex-wrap pt-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Used In ({doc.links.length}):
@@ -325,21 +381,19 @@ export function EvidenceVaultTab({
                           type="button"
                           onClick={() => onNavigateToSlot(ref.slotId)}
                           className="hover:underline"
-                          title={`Jump to Slot ${ref.slotId}`}
+                          title={`Jump to ${ref.slotTitle}`}
                         >
-                          Slot {ref.slotId}: {ref.slotTitle}
+                          {ref.slotTitle}
                         </button>
                       ) : (
-                        <span>
-                          Slot {ref.slotId}: {ref.slotTitle}
-                        </span>
+                        <span>{ref.slotTitle}</span>
                       )}
                       <button
                         type="button"
                         onClick={() => handleUnlink(ref.linkId)}
                         disabled={unlinkMutation.isPending}
                         className="rounded-full p-0.5 text-emerald-700 hover:bg-red-100 hover:text-red-700 transition-colors"
-                        title="Detach from this slot"
+                        title="Detach from this step"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
@@ -347,41 +401,59 @@ export function EvidenceVaultTab({
                   ))}
                 </div>
 
-                {/* Inline Link-to-Another-Step Selector */}
+                {/* Searchable Inline Link-to-Another-Step Picker */}
                 {isLinkingThis && availableTargets.length > 0 && (
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
-                    <select
-                      value={targetEntityIdForLink}
-                      onChange={(e) => setTargetEntityIdForLink(e.target.value)}
-                      className="flex-1 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
-                    >
-                      {availableTargets.map((ent) => (
-                        <option key={ent.id} value={ent.id}>
-                          Slot {ent.slot_id} - {ent.slot_title}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleConfirmLink(doc)}
-                        disabled={linkMutation.isPending || !targetEntityIdForLink}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60"
-                      >
-                        {linkMutation.isPending ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Link2 className="h-3.5 w-3.5" />
-                        )}
-                        <span>Attach Here</span>
-                      </button>
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="relative flex-1">
+                        <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                        <input
+                          type="text"
+                          autoFocus
+                          value={linkStepSearch}
+                          onChange={(e) => setLinkStepSearch(e.target.value)}
+                          placeholder="Search steps to attach this file..."
+                          className="w-full rounded-lg border border-blue-200 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={() => setLinkingDocId(null)}
                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
                       >
-                        Cancel
+                        Close
                       </button>
+                    </div>
+
+                    <div className="max-h-40 overflow-y-auto divide-y divide-blue-100 rounded-lg border border-blue-100 bg-white">
+                      {matchingTargets.map((ent) => (
+                        <div
+                          key={ent.id}
+                          className="flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-slate-50"
+                        >
+                          <span className="truncate font-medium text-slate-800">
+                            {ent.slot_title}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleAttachToStep(doc, ent)}
+                            disabled={linkMutation.isPending}
+                            className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-60 shrink-0"
+                          >
+                            {linkMutation.isPending ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Link2 className="h-3 w-3" />
+                            )}
+                            <span>Attach</span>
+                          </button>
+                        </div>
+                      ))}
+                      {matchingTargets.length === 0 && (
+                        <p className="p-3 text-center text-xs text-slate-400">
+                          No steps match &ldquo;{linkStepSearch}&rdquo;.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}

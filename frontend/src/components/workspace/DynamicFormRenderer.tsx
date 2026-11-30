@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useForm, useFieldArray, Resolver, FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -153,12 +153,17 @@ export function DynamicFormRenderer({
     defaultValues,
   });
 
-  // Reset form and stepper whenever slot changes
+  // Reset form and stepper ONLY when switching to a different checklist slot (never on background refetch)
+  const prevSlotKeyRef = useRef<string>(`${entity.id}:${templateKey}`);
   useEffect(() => {
-    reset(getDefaultFormValues(templateKey, submission, entity));
-    setGenerationResult(null);
-    setActivePartIndex(0);
-    setLockedParts([]);
+    const currentKey = `${entity.id}:${templateKey}`;
+    if (prevSlotKeyRef.current !== currentKey) {
+      prevSlotKeyRef.current = currentKey;
+      reset(getDefaultFormValues(templateKey, submission, entity));
+      setGenerationResult(null);
+      setActivePartIndex(0);
+      setLockedParts([]);
+    }
   }, [entity, templateKey, submission, reset]);
 
   const { fields: clauseFields } = useFieldArray({

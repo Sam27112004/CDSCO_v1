@@ -43,6 +43,40 @@ from app.services.storage import StorageProvider, get_storage_provider
 router = APIRouter(prefix="/submissions", tags=["Submissions"])
 
 
+def _slot_sort_key(slot_id: str, bp_order: dict[str, int]) -> tuple:
+    """Orders checklist entities deterministically by blueprint sequence, then numeric slot_id."""
+    if slot_id in bp_order:
+        return (0, bp_order[slot_id], slot_id)
+    parts = tuple(
+        (0, int(p)) if p.isdigit() else (1, p)
+        for p in slot_id.split(".")
+    )
+    return (1, 999999, parts)
+
+
+def _build_detail_response(sub: Submission) -> SubmissionDetailResponse:
+    """Builds deterministic SubmissionDetailResponse with sorted checklist entities."""
+    summary = _build_summary_response(sub)
+    blueprint_slots = (
+        (sub.application_definition.schema_payload or {}).get("slots", [])
+        if sub.application_definition
+        else []
+    )
+    slot_map = {s["slot_id"]: s for s in blueprint_slots}
+    bp_order = {s["slot_id"]: idx for idx, s in enumerate(blueprint_slots)}
+    sorted_entities = sorted(
+        sub.entities or [],
+        key=lambda e: _slot_sort_key(e.slot_id, bp_order),
+    )
+    return SubmissionDetailResponse(
+        **summary.model_dump(),
+        entities=[
+            _build_entity_response(e, slot_map)
+            for e in sorted_entities
+        ],
+    )
+
+
 def _compact_link_metadata(raw_meta: dict | None) -> dict:
     """Drops bulky per-page geometry arrays from slot link payloads for fast workspace loads."""
     if not isinstance(raw_meta, dict):
@@ -241,18 +275,7 @@ async def create_submission(
         )
     )
     reloaded = (await db.execute(stmt)).scalar_one()
-    summary = _build_summary_response(reloaded)
-
-    blueprint_slots = (reloaded.application_definition.schema_payload or {}).get("slots", [])
-    slot_map = {s["slot_id"]: s for s in blueprint_slots}
-
-    return SubmissionDetailResponse(
-        **summary.model_dump(),
-        entities=[
-            _build_entity_response(e, slot_map)
-            for e in reloaded.entities
-        ],
-    )
+    return _build_detail_response(reloaded)
 
 
 @router.get(
@@ -285,17 +308,7 @@ async def get_submission(
             detail=f"Submission '{submission_id}' not found.",
         )
 
-    summary = _build_summary_response(sub)
-    blueprint_slots = (sub.application_definition.schema_payload or {}).get("slots", [])
-    slot_map = {s["slot_id"]: s for s in blueprint_slots}
-
-    return SubmissionDetailResponse(
-        **summary.model_dump(),
-        entities=[
-            _build_entity_response(e, slot_map)
-            for e in sub.entities
-        ],
-    )
+    return _build_detail_response(sub)
 
 
 def _deep_merge_dict(target: dict, source: dict) -> dict:
@@ -368,17 +381,7 @@ async def update_submission(
     result = await db.execute(stmt)
     reloaded = result.scalar_one()
 
-    summary = _build_summary_response(reloaded)
-    blueprint_slots = (reloaded.application_definition.schema_payload or {}).get("slots", [])
-    slot_map = {s["slot_id"]: s for s in blueprint_slots}
-
-    return SubmissionDetailResponse(
-        **summary.model_dump(),
-        entities=[
-            _build_entity_response(e, slot_map)
-            for e in reloaded.entities
-        ],
-    )
+    return _build_detail_response(reloaded)
 
 
 @router.delete(

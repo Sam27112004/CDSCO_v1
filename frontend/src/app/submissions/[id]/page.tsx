@@ -10,15 +10,15 @@ import {
   RefreshCw,
   AlertTriangle,
   Trash2,
-  Layers,
-  FileText,
-  BookOpenCheck,
   HelpCircle,
   CheckCircle2,
-  Archive,
 } from "lucide-react";
 import { useSubmission, useDeleteSubmission } from "@/hooks/useSubmissions";
-import { HorizontalJourneyBar, isEntitySatisfied } from "@/components/workspace/HorizontalJourneyBar";
+import {
+  HorizontalJourneyBar,
+  WorkspaceSectionMode,
+  isEntitySatisfied,
+} from "@/components/workspace/HorizontalJourneyBar";
 import { RightGuideDrawer } from "@/components/workspace/RightGuideDrawer";
 import { SlotActionArea } from "@/components/workspace/SlotActionArea";
 import type { PortalGuideMetadata } from "@/components/workspace/PortalFieldsTab";
@@ -53,14 +53,12 @@ export default function SubmissionWorkspacePage() {
     useSubmission(submissionId);
   const deleteMutation = useDeleteSubmission();
 
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<
-    "CHECKLIST" | "PORTAL_FIELDS" | "ASSEMBLY_CENTER" | "EVIDENCE_VAULT"
-  >("CHECKLIST");
+  const [activeWorkspaceTab, setActiveWorkspaceTab] =
+    useState<WorkspaceSectionMode>("CHECKLIST");
   const [portalGuide, setPortalGuide] = useState<PortalGuideMetadata | null>(null);
-  const [assemblyGuide, setAssemblyGuide] = useState<PortalGuideMetadata | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
-  // Collapsible Right Guide Drawer: defaults open on desktop (>= 768px), persisted in localStorage
+  // Collapsible Right Guide Drawer: defaults open on desktop, persisted in localStorage
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(true);
   useEffect(() => {
     try {
@@ -103,8 +101,13 @@ export default function SubmissionWorkspacePage() {
     [entities, submission?.evidence_documents]
   );
 
-  // Selected slot state
+  // Pin activeSlotId as soon as entities arrive so updates/generations NEVER shift steps automatically
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!activeSlotId && entities.length > 0) {
+      setActiveSlotId(entities[0].slot_id);
+    }
+  }, [activeSlotId, entities]);
 
   const activeEntity = useMemo(() => {
     if (!entities.length) return null;
@@ -135,10 +138,10 @@ export default function SubmissionWorkspacePage() {
     }
   };
 
-  // Calculate top-bar readiness stats
   const totalSlots = entities.length;
   const satisfiedSlots = entities.filter(isEntitySatisfied).length;
-  const progressPercent = totalSlots > 0 ? Math.round((satisfiedSlots / totalSlots) * 100) : 0;
+  const progressPercent =
+    totalSlots > 0 ? Math.round((satisfiedSlots / totalSlots) * 100) : 0;
 
   if (isLoading) {
     return (
@@ -189,7 +192,6 @@ export default function SubmissionWorkspacePage() {
 
   const anySub = submission as unknown as {
     pathway_code?: string;
-    pathway_title?: string;
     device_family_name?: string;
   };
   const pathwayCode = anySub.pathway_code || "MD-14";
@@ -200,9 +202,9 @@ export default function SubmissionWorkspacePage() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-50">
-      {/* Compact Header with Readiness Gauge & Collapsible Guide Toggle */}
+      {/* Compact Workspace Identity & Readiness Header */}
       <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="mx-auto max-w-7xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           {/* Left Identity */}
           <div className="flex items-center gap-3 min-w-0">
             <Link
@@ -229,8 +231,7 @@ export default function SubmissionWorkspacePage() {
           </div>
 
           {/* Right Header Controls: Readiness Pill + Guide Toggle + Actions */}
-          <div className="flex items-center gap-3 shrink-0 flex-wrap">
-            {/* Compact Top Readiness Pill */}
+          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
             <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
               <div className="text-xs">
                 <span className="font-bold text-slate-900">{progressPercent}% Ready</span>
@@ -252,7 +253,6 @@ export default function SubmissionWorkspacePage() {
               </div>
             </div>
 
-            {/* Guide Drawer Toggle */}
             <button
               type="button"
               onClick={() => toggleGuideDrawer()}
@@ -264,7 +264,7 @@ export default function SubmissionWorkspacePage() {
               title="Toggle contextual regulatory guide drawer"
             >
               <HelpCircle className="h-3.5 w-3.5" />
-              <span>{isGuideOpen ? "Guide Open" : "? Open Guide"}</span>
+              <span>{isGuideOpen ? "Guide Open" : "Open Guide"}</span>
             </button>
 
             <button
@@ -291,91 +291,17 @@ export default function SubmissionWorkspacePage() {
         </div>
       </header>
 
-      {/* Primary Workspace Mode Switcher */}
-      <nav className="shrink-0 border-b border-slate-200 bg-white px-4">
-        <div className="flex gap-6 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveWorkspaceTab("CHECKLIST")}
-            className={`flex items-center gap-2 border-b-2 py-2.5 text-xs font-bold whitespace-nowrap transition-colors ${
-              activeWorkspaceTab === "CHECKLIST"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-            }`}
-          >
-            <Layers className="h-4 w-4" />
-            <span>Guided Filing Steps</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                activeWorkspaceTab === "CHECKLIST"
-                  ? "bg-blue-100 text-blue-800"
-                  : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {satisfiedSlots}/{totalSlots}
-            </span>
-          </button>
+      {/* Unified Option-A Section & Step Navigator */}
+      <HorizontalJourneyBar
+        entities={entities}
+        activeEntity={activeEntity}
+        activeWorkspaceTab={activeWorkspaceTab}
+        vaultDocumentsCount={vaultDocumentsCount}
+        onSelectWorkspaceTab={setActiveWorkspaceTab}
+        onSelectSlot={(slotId) => setActiveSlotId(slotId)}
+      />
 
-          <button
-            type="button"
-            onClick={() => setActiveWorkspaceTab("PORTAL_FIELDS")}
-            className={`flex items-center gap-2 border-b-2 py-2.5 text-xs font-bold whitespace-nowrap transition-colors ${
-              activeWorkspaceTab === "PORTAL_FIELDS"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-            }`}
-          >
-            <FileText className="h-4 w-4" />
-            <span>SUGAM Web-Form Details</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveWorkspaceTab("ASSEMBLY_CENTER")}
-            className={`flex items-center gap-2 border-b-2 py-2.5 text-xs font-bold whitespace-nowrap transition-colors ${
-              activeWorkspaceTab === "ASSEMBLY_CENTER"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-            }`}
-          >
-            <BookOpenCheck className="h-4 w-4" />
-            <span>Master Dossier &amp; 10MB Assembly</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveWorkspaceTab("EVIDENCE_VAULT")}
-            className={`flex items-center gap-2 border-b-2 py-2.5 text-xs font-bold whitespace-nowrap transition-colors ${
-              activeWorkspaceTab === "EVIDENCE_VAULT"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-            }`}
-          >
-            <Archive className="h-4 w-4" />
-            <span>Evidence Vault</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                activeWorkspaceTab === "EVIDENCE_VAULT"
-                  ? "bg-blue-100 text-blue-800"
-                  : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {vaultDocumentsCount}
-            </span>
-          </button>
-        </div>
-      </nav>
-
-      {/* Horizontal Journey Bar (Shown in Guided Filing Steps mode) */}
-      {activeWorkspaceTab === "CHECKLIST" && (
-        <HorizontalJourneyBar
-          entities={entities}
-          activeEntity={activeEntity}
-          onSelectSlot={(slotId) => setActiveSlotId(slotId)}
-        />
-      )}
-
-      {/* Main Split Area: Spacious Center Action Canvas + Collapsible Right Guide Drawer */}
+      {/* Main Split Area: Spacious Center Canvas + Collapsible Right Guide Drawer */}
       <div className="flex flex-1 overflow-hidden">
         {activeWorkspaceTab === "PORTAL_FIELDS" ? (
           <main className="flex-1 overflow-y-auto bg-slate-50 p-5 sm:p-8">
@@ -404,8 +330,6 @@ export default function SubmissionWorkspacePage() {
                   setActiveSlotId(slotId);
                   setActiveWorkspaceTab("CHECKLIST");
                 }}
-                onNavigateToVault={() => setActiveWorkspaceTab("EVIDENCE_VAULT")}
-                onActiveGuideChange={setAssemblyGuide}
               />
             </div>
           </main>
@@ -426,7 +350,7 @@ export default function SubmissionWorkspacePage() {
             <div className="mx-auto max-w-3xl space-y-5">
               {activeEntity ? (
                 <>
-                  {/* Compact Step Identity Banner (No Clutter) */}
+                  {/* Step Identity Header */}
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
                       <h2 className="text-lg font-bold text-slate-900">
@@ -434,8 +358,8 @@ export default function SubmissionWorkspacePage() {
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {isGuideOpen
-                          ? "Complete this requirement below. See regulatory instructions on the right."
-                          : "Complete this requirement below, or click '? Open Guide' if you need regulatory help."}
+                          ? "Complete this step below. See regulatory instructions on the right."
+                          : "Complete this step below, or click 'Open Guide' for regulatory instructions."}
                       </p>
                     </div>
 
@@ -453,14 +377,14 @@ export default function SubmissionWorkspacePage() {
                     </div>
                   </div>
 
-                  {/* Form / Upload Action Canvas Only */}
+                  {/* Form / Upload Action Canvas */}
                   <SlotActionArea
                     submission={submission}
                     submissionId={submissionId}
                     entity={activeEntity}
                   />
 
-                  {/* Bottom Step-by-Step Navigation Bar */}
+                  {/* Bottom Step Navigation Bar */}
                   <div className="flex items-center justify-between pt-2">
                     <button
                       type="button"
@@ -480,7 +404,7 @@ export default function SubmissionWorkspacePage() {
                       <span>
                         {activeIndex < entities.length - 1
                           ? "Next Step"
-                          : "Proceed to Master Assembly"}
+                          : "Proceed to Compile & Export"}
                       </span>
                       <ArrowRight className="h-4 w-4" />
                     </button>
@@ -504,7 +428,7 @@ export default function SubmissionWorkspacePage() {
             activeWorkspaceTab === "PORTAL_FIELDS"
               ? portalGuide?.title || "SUGAM Web-Form Entry Guide"
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
-              ? assemblyGuide?.title || "Master Dossier & 10MB Assembly Guide"
+              ? "Compile & Export (10.0 MB PDF)"
               : activeWorkspaceTab === "EVIDENCE_VAULT"
               ? "Evidence Vault & Reuse Guide"
               : undefined
@@ -514,10 +438,9 @@ export default function SubmissionWorkspacePage() {
               ? portalGuide?.whatItIs ||
                 "Structured metadata values copied into the live SUGAM online portal tabs (Applicant Info, Device Details, Conditional Tech Specs)."
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
-              ? assemblyGuide?.whatItIs ||
-                "Compiles your Fourth Schedule Device Master File (DMF) and Plant Master File (PMF) into paginated PDFs under 10.0 MB."
+              ? "Compiles all attached Plant Master File (PMF) or Device Master File (DMF) chapter PDFs into a continuous Bates-stamped dossier under 10.0 MB."
               : activeWorkspaceTab === "EVIDENCE_VAULT"
-              ? "Central repository showing all PDFs uploaded or generated in this submission and every checklist slot where each file is attached."
+              ? "Central repository showing all PDFs uploaded or generated in this submission and every checklist step where each file is attached."
               : undefined
           }
           customWhyNeeded={
@@ -525,55 +448,52 @@ export default function SubmissionWorkspacePage() {
               ? portalGuide?.whyNeeded ||
                 "Generic names, intended use, and shelf life entered here are reused automatically in generated pro-formas so everything matches word-for-word."
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
-              ? assemblyGuide?.whyNeeded ||
-                "CDSCO reviewers require continuous Bates pagination and a dynamic Table of Contents, while SUGAM enforces a strict 10.0 MB limit per upload."
+              ? "CDSCO reviewers require continuous Bates pagination and a dynamic Table of Contents, while SUGAM enforces a strict 10.0 MB limit per upload."
               : activeWorkspaceTab === "EVIDENCE_VAULT"
-              ? "Uploading a document once and reusing its link across applicable requirements prevents duplicate PDF bloat inside assembled dossiers."
+              ? "Uploading a document once and reusing its link across applicable requirements avoids re-uploading the same certificate or report."
               : undefined
           }
           customCitation={
             activeWorkspaceTab === "PORTAL_FIELDS"
               ? portalGuide?.citation
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
-              ? assemblyGuide?.citation
+              ? "MDR 2017 Fourth Schedule Parts II & III"
               : undefined
           }
           customSugamLocation={
             activeWorkspaceTab === "PORTAL_FIELDS"
               ? portalGuide?.sugamLocation
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
-              ? assemblyGuide?.sugamLocation
+              ? "SUGAM Online Portal -> Technical Documents (PMF / DMF Upload)"
               : undefined
           }
           customTips={
             activeWorkspaceTab === "PORTAL_FIELDS"
               ? portalGuide?.tips
               : activeWorkspaceTab === "ASSEMBLY_CENTER"
-              ? assemblyGuide?.tips
+              ? [
+                  "Attach individual PMF or DMF PDFs inside Stages 3 & 4 of your filing steps before compiling.",
+                  "Enable 10.0 MB Optimization Cascade to apply lossless stream compression and smart splitting if needed.",
+                ]
               : activeWorkspaceTab === "EVIDENCE_VAULT"
               ? [
-                  "Click 'Reuse in Step' on any document row to link it to additional applicable checklist slots without re-uploading.",
-                  "Detaching a link from one slot leaves the document intact on any other slots referencing it.",
+                  "Click 'Reuse in Step' and search for any requirement step to attach the file in one click.",
+                  "Detaching a link from one step leaves the document intact on any other steps referencing it.",
                 ]
               : undefined
           }
-          customConnectedSlots={(() => {
-            const activeTabGuide =
-              activeWorkspaceTab === "PORTAL_FIELDS"
-                ? portalGuide
-                : activeWorkspaceTab === "ASSEMBLY_CENTER"
-                ? assemblyGuide
-                : null;
-            if (!activeTabGuide) return undefined;
-            return activeTabGuide.connectedSlots.map((slot) => {
-              const matched = entities.find((e) => e.slot_id === slot.slotId);
-              return {
-                slotId: slot.slotId,
-                label: matched?.slot_title || slot.label,
-                isReady: matched ? isEntitySatisfied(matched) : undefined,
-              };
-            });
-          })()}
+          customConnectedSlots={
+            activeWorkspaceTab === "PORTAL_FIELDS" && portalGuide
+              ? portalGuide.connectedSlots.map((slot) => {
+                  const matched = entities.find((e) => e.slot_id === slot.slotId);
+                  return {
+                    slotId: slot.slotId,
+                    label: matched?.slot_title || slot.label,
+                    isReady: matched ? isEntitySatisfied(matched) : undefined,
+                  };
+                })
+              : undefined
+          }
           onNavigateToSlot={(slotId) => {
             setActiveSlotId(slotId);
             setActiveWorkspaceTab("CHECKLIST");

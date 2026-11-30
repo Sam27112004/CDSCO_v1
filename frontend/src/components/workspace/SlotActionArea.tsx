@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import {
   FileText,
@@ -174,8 +174,11 @@ export function SlotActionArea({
     return "UPLOAD";
   });
 
-  // Re-sync mode when switching checklist slots
+  // Re-sync mode ONLY when switching to a different checklist slot (preserve mode after generating/uploading)
+  const prevSlotRef = useRef<string>(entity.id);
   useEffect(() => {
+    if (prevSlotRef.current === entity.id) return;
+    prevSlotRef.current = entity.id;
     if (canGenerate && entity.fulfillment_mode === "GENERATE") {
       setActiveMode("GENERATE");
     } else if (canGenerate && (!entity.evidence_links || entity.evidence_links.length === 0)) {
@@ -183,7 +186,7 @@ export function SlotActionArea({
     } else {
       setActiveMode("UPLOAD");
     }
-  }, [entity.id, entity.slot_id, canGenerate, entity.fulfillment_mode, entity.evidence_links]);
+  }, [entity.id, canGenerate, entity.fulfillment_mode, entity.evidence_links]);
 
   const handleUnlink = async (linkId: string) => {
     if (confirm("Are you sure you want to detach this document from this slot?")) {
