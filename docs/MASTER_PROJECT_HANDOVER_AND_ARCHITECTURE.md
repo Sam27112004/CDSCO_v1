@@ -517,7 +517,7 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │   │   │       ├── EvidenceVaultTab.tsx   # Linked-document Evidence Vault & searchable reuse
 │   │   │       ├── FileUploadDropzone.tsx # Drag-and-drop vault ingestion dropzone
 │   │   │       ├── GuidanceCard.tsx       # Legacy guidance card (superseded by RightGuideDrawer)
-│   │   │       ├── HorizontalJourneyBar.tsx # Unified Section Tabs, Progress Bar & Named Step Chips
+│   │   │       ├── LeftSectionAccordion.tsx # Collapsible ~240px Left Section Index & Active Step List
 │   │   │       ├── PdfViewerModal.tsx     # In-browser zero-dependency PDF viewer
 │   │   │       ├── PortalFieldsTab.tsx    # SUGAM Web-Form Split Sub-Parts + Guide Sync
 │   │   │       ├── RightGuideDrawer.tsx   # Collapsible contextual regulatory guide rail
@@ -670,7 +670,7 @@ Granular atomic task checklists (`1.1`–`3.5`) live solely in [`docs/project-st
 - **Phase 2 — Document Generation, Master Dossier Assembly & UX Rework (`100% Complete`):**
   - **Engine 1 (`Task 2.1`–`2.2`):** 6 Jinja2 HTML statutory templates (`WeasyPrint` / `PyMuPDF.Story` fallback) + `power_of_attorney_proforma.docx` (`docxtpl`), `GeneratorService`, and `DynamicFormRenderer` dual-fulfillment controls.
   - **Engine 2 & 10MB Loop (`Task 2.3`–`2.5`):** Fourth Schedule DMF/PMF manifests, two-pass Bates + TOC PDF compilation, 3-tier `<= 10.0 MB` compression/split cascade (`pikepdf` / Pillow / Core + Annexures), and async `BackgroundTasks` job polling.
-  - **UI/UX Rework & Post-Test Fixes (`Task 2.6`, Ref: `docs/product_design/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md`):** 6-question onboarding, Option-A Unified Section Bar + Named Step Chips, collapsible Right Guide Drawer, Split/One-Page portal capture, searchable Evidence Vault reuse, direct `Compile & Export (10MB)` compiler, and non-auto-advancing document preview.
+  - **UI/UX Rework & Post-Test Fixes (`Task 2.6`, Ref: `docs/product_design/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md`):** 6-question onboarding, Option-B slim header bar + collapsible Left Section Accordion (~240px) + minimal center header, collapsible Right Guide Drawer, Split/One-Page portal capture, searchable Evidence Vault reuse, direct `Compile 10MB` compiler, and non-auto-advancing document preview.
 - **Phase 3 — Regulatory Intelligence, SUGAM Co-Pilot & Hardening (`Scheduled for Handover`):** Multi-pathway blueprints (`MD-3`, `MD-4`, `MD-8`, `MD-12`, `MD-16`), declarative pre-flight validation engine & Diagnostics Drawer, 5-tab SUGAM Portal Co-Pilot, structured offline ZIP package exporter, and S3 production hardening.
 
 ---

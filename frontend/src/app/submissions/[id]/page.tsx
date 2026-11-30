@@ -12,22 +12,23 @@ import {
   Trash2,
   HelpCircle,
   CheckCircle2,
+  FileText,
+  BookOpenCheck,
+  Archive,
 } from "lucide-react";
 import { useSubmission, useDeleteSubmission } from "@/hooks/useSubmissions";
 import {
-  HorizontalJourneyBar,
+  LeftSectionAccordion,
   WorkspaceSectionMode,
+  JourneyStage,
+  buildJourneyStages,
   isEntitySatisfied,
-} from "@/components/workspace/HorizontalJourneyBar";
+} from "@/components/workspace/LeftSectionAccordion";
 import { RightGuideDrawer } from "@/components/workspace/RightGuideDrawer";
 import { SlotActionArea } from "@/components/workspace/SlotActionArea";
 import type { PortalGuideMetadata } from "@/components/workspace/PortalFieldsTab";
 import { extractVaultDocuments } from "@/lib/evidence-vault";
-import {
-  PathwayBadge,
-  RiskBadge,
-  StatusBadge,
-} from "@/components/submissions/StatusBadge";
+import { PathwayBadge } from "@/components/submissions/StatusBadge";
 import { DeleteSubmissionModal } from "@/components/submissions/DeleteSubmissionModal";
 
 const PortalFieldsTab = dynamic(
@@ -57,6 +58,9 @@ export default function SubmissionWorkspacePage() {
     useState<WorkspaceSectionMode>("CHECKLIST");
   const [portalGuide, setPortalGuide] = useState<PortalGuideMetadata | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  // Collapsible Left Section Accordion: expanded by default on desktop
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
 
   // Collapsible Right Guide Drawer: defaults open on desktop, persisted in localStorage
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(true);
@@ -117,6 +121,36 @@ export default function SubmissionWorkspacePage() {
     }
     return entities[0];
   }, [entities, activeSlotId]);
+
+  const stages = useMemo(() => buildJourneyStages(entities), [entities]);
+
+  const activeStage = useMemo(() => {
+    if (!activeEntity) return stages[0] || null;
+    return (
+      stages.find((s) =>
+        s.items.some((item) => item.slot_id === activeEntity.slot_id)
+      ) ||
+      stages[0] ||
+      null
+    );
+  }, [stages, activeEntity]);
+
+  const activeIndexInStage = useMemo(() => {
+    if (!activeStage || !activeEntity) return 0;
+    const idx = activeStage.items.findIndex(
+      (i) => i.slot_id === activeEntity.slot_id
+    );
+    return idx >= 0 ? idx : 0;
+  }, [activeStage, activeEntity]);
+
+  const handleSelectStage = (stage: JourneyStage) => {
+    const firstMissing = stage.items.find((i) => !isEntitySatisfied(i));
+    const target = firstMissing || stage.items[0];
+    if (target) {
+      setActiveSlotId(target.slot_id);
+      setActiveWorkspaceTab("CHECKLIST");
+    }
+  };
 
   const activeIndex = useMemo(() => {
     if (!activeEntity) return 0;
@@ -202,44 +236,30 @@ export default function SubmissionWorkspacePage() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-50">
-      {/* Compact Workspace Identity & Readiness Header */}
-      <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
-        <div className="mx-auto max-w-7xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          {/* Left Identity */}
-          <div className="flex items-center gap-3 min-w-0">
+      {/* Slim Single-Line Workspace Header Bar */}
+      <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-2">
+        <div className="flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+          {/* Left: Back • Tracking ID • Overall Progress Bar */}
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <Link
               href="/"
               className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors shrink-0"
               title="Return to Dashboard"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-3.5 w-3.5" />
             </Link>
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-sm font-bold text-slate-900">
-                  {submission.tracking_code}
-                </span>
-                <PathwayBadge code={pathwayCode} />
-                <RiskBadge riskClass={submission.risk_class} />
-                <StatusBadge status={submission.status} />
-              </div>
-              <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                {deviceFamily} • {submission.filing_modality}
-              </p>
-            </div>
-          </div>
+            <span
+              className="font-mono text-xs sm:text-sm font-bold text-slate-900 whitespace-nowrap"
+              title={deviceFamily}
+            >
+              {submission.tracking_code}
+            </span>
 
-          {/* Right Header Controls: Readiness Pill + Guide Toggle + Actions */}
-          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
-              <div className="text-xs">
-                <span className="font-bold text-slate-900">{progressPercent}% Ready</span>
-                <span className="text-slate-500 ml-1.5 font-mono text-[11px]">
-                  ({satisfiedSlots}/{totalSlots})
-                </span>
-              </div>
-              <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-200">
+            <PathwayBadge code={pathwayCode} />
+
+            <div className="hidden sm:flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
+              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
                     progressPercent === 100
@@ -251,12 +271,77 @@ export default function SubmissionWorkspacePage() {
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
+              <span className="text-[11px] font-bold text-slate-800 whitespace-nowrap">
+                {progressPercent}%
+              </span>
+              <span className="text-[10px] font-mono text-slate-500 whitespace-nowrap">
+                ({satisfiedSlots}/{totalSlots})
+              </span>
             </div>
+          </div>
+
+          {/* Right: Portal Details • Compile 10MB • Evidence Vault • ? Guide • Actions */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setActiveWorkspaceTab((prev) =>
+                  prev === "PORTAL_FIELDS" ? "CHECKLIST" : "PORTAL_FIELDS"
+                )
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                activeWorkspaceTab === "PORTAL_FIELDS"
+                  ? "border-blue-600 bg-blue-50 text-blue-700"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Portal Details</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setActiveWorkspaceTab((prev) =>
+                  prev === "ASSEMBLY_CENTER" ? "CHECKLIST" : "ASSEMBLY_CENTER"
+                )
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                activeWorkspaceTab === "ASSEMBLY_CENTER"
+                  ? "border-blue-600 bg-blue-50 text-blue-700"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <BookOpenCheck className="h-3.5 w-3.5" />
+              <span>Compile 10MB</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setActiveWorkspaceTab((prev) =>
+                  prev === "EVIDENCE_VAULT" ? "CHECKLIST" : "EVIDENCE_VAULT"
+                )
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                activeWorkspaceTab === "EVIDENCE_VAULT"
+                  ? "border-blue-600 bg-blue-50 text-blue-700"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <Archive className="h-3.5 w-3.5" />
+              <span>Evidence Vault</span>
+              <span className="rounded-full bg-slate-100 px-1.5 py-0.2 text-[10px] font-mono text-slate-700">
+                {vaultDocumentsCount}
+              </span>
+            </button>
+
+            <span className="h-4 w-px bg-slate-200 mx-0.5" />
 
             <button
               type="button"
               onClick={() => toggleGuideDrawer()}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                 isGuideOpen
                   ? "border-blue-600 bg-blue-50 text-blue-700"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -264,7 +349,7 @@ export default function SubmissionWorkspacePage() {
               title="Toggle contextual regulatory guide drawer"
             >
               <HelpCircle className="h-3.5 w-3.5" />
-              <span>{isGuideOpen ? "Guide Open" : "Open Guide"}</span>
+              <span>Guide</span>
             </button>
 
             <button
@@ -281,28 +366,31 @@ export default function SubmissionWorkspacePage() {
             <button
               type="button"
               onClick={() => setIsDeleteModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50/50 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 hover:text-red-700 transition-colors"
+              className="rounded-lg border border-red-200 bg-red-50/50 p-1.5 text-red-600 hover:bg-red-100 hover:text-red-700 transition-colors"
               title="Delete submission workspace"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Delete</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Unified Option-A Section & Step Navigator */}
-      <HorizontalJourneyBar
-        entities={entities}
-        activeEntity={activeEntity}
-        activeWorkspaceTab={activeWorkspaceTab}
-        vaultDocumentsCount={vaultDocumentsCount}
-        onSelectWorkspaceTab={setActiveWorkspaceTab}
-        onSelectSlot={(slotId) => setActiveSlotId(slotId)}
-      />
-
-      {/* Main Split Area: Spacious Center Canvas + Collapsible Right Guide Drawer */}
+      {/* Main 3-Pane Option-B Body: Collapsible Left Accordion + Single-Form Center Canvas + Right Guide */}
       <div className="flex flex-1 overflow-hidden">
+        <LeftSectionAccordion
+          stages={stages}
+          activeStage={activeStage}
+          activeEntity={activeEntity}
+          activeWorkspaceTab={activeWorkspaceTab}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+          onSelectStage={handleSelectStage}
+          onSelectSlot={(slotId) => {
+            setActiveSlotId(slotId);
+            setActiveWorkspaceTab("CHECKLIST");
+          }}
+        />
+
         {activeWorkspaceTab === "PORTAL_FIELDS" ? (
           <main className="flex-1 overflow-y-auto bg-slate-50 p-5 sm:p-8">
             <div className="mx-auto max-w-3xl">
@@ -348,22 +436,59 @@ export default function SubmissionWorkspacePage() {
         ) : (
           <main className="flex-1 overflow-y-auto bg-slate-50 p-5 sm:p-8">
             <div className="mx-auto max-w-3xl space-y-5">
+              {/* Compact Mobile Section/Step Switcher */}
+              {stages.length > 0 && activeEntity && (
+                <div className="md:hidden flex items-center gap-2">
+                  <select
+                    aria-label="Select filing section"
+                    value={activeStage?.key || ""}
+                    onChange={(e) => {
+                      const nextStage = stages.find((s) => s.key === e.target.value);
+                      if (nextStage) handleSelectStage(nextStage);
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    {stages.map((s) => (
+                      <option key={s.key} value={s.key}>
+                        {s.label} ({s.satisfiedCount}/{s.totalCount})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Select filing step"
+                    value={activeEntity.slot_id}
+                    onChange={(e) => setActiveSlotId(e.target.value)}
+                    className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                  >
+                    {(activeStage?.items || entities).map((item, idx) => (
+                      <option key={item.slot_id} value={item.slot_id}>
+                        {idx + 1}. {item.slot_title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {activeEntity ? (
                 <>
-                  {/* Step Identity Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div>
+                  {/* Minimal Section + Step Header */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      {activeStage && (
+                        <div className="text-xs font-semibold text-blue-700 mb-1">
+                          {activeStage.label}
+                          <span className="text-slate-400 mx-1.5">•</span>
+                          <span className="text-slate-500 font-medium">
+                            Step {activeIndexInStage + 1} of {activeStage.items.length}
+                          </span>
+                        </div>
+                      )}
                       <h2 className="text-lg font-bold text-slate-900">
                         {activeEntity.slot_title}
                       </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {isGuideOpen
-                          ? "Complete this step below. See regulatory instructions on the right."
-                          : "Complete this step below, or click 'Open Guide' for regulatory instructions."}
-                      </p>
                     </div>
 
-                    <div className="shrink-0">
+                    <div className="shrink-0 mt-1">
                       {activeIsSatisfied ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
                           <CheckCircle2 className="h-3.5 w-3.5" />

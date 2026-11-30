@@ -56,7 +56,7 @@ export function RightGuideDrawer({
   const criticalPitfalls = guidance?.critical_pitfalls || customTips || [];
 
   return (
-    <aside className="w-full md:w-80 lg:w-96 shrink-0 border-l border-slate-200 bg-white flex flex-col h-full overflow-hidden">
+    <aside className="w-full md:w-80 shrink-0 border-l border-slate-200 bg-white flex flex-col h-full overflow-hidden">
       {/* Drawer Header */}
       <div className="shrink-0 flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-3">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">

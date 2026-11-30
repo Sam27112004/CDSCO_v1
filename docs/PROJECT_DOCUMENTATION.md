@@ -31,7 +31,7 @@ Preparing a regulatory filing under **India's Medical Devices Rules, 2017 (MDR 2
 
 ### Implemented Platform Scope (Phase 1 + Phase 2)
 - **Guided 6-Question Onboarding & Rule-Evaluated Checklists:** Automatically tailors applicable slots for **Form MD-14 (36 blueprint slots)** and **Form MD-7 (48 blueprint slots)** using product risk and technical predicates (`is_sterile`, `contains_software`, `contains_medicinal_substance`, `contains_animal_tissue`, `IVD`).
-- **Focused Clean-Journey Workspace:** Replaces dense multi-column sidebars with a unified section bar, horizontal progress bars, clickable named step chips, collapsible Right Guide Drawer, and persistent `SUGAM Details` forms.
+- **Focused Clean-Journey Workspace:** Combines a slim single-line header bar (`Tracking ID`, overall progress bar, `Portal Details`, `Compile 10MB`, `Evidence Vault`, `Guide`), a collapsible ~240px Left Section Accordion where only the active stage expands to show its progress bar and steps, a minimal single-form center canvas, and a collapsible Right Guide Drawer.
 - **Engine 1 (Statutory Document Generation):** Generates 7 official CDSCO document types on demand from live submission + profile context.
 - **Evidence Vault & Cross-Step Reuse:** Single-upload deduplicated storage with byte-range in-browser PDF/Word preview and one-click cross-step linking.
 - **Engine 2 (Master Dossier Assembly & 10.0 MB Optimization):** Non-blocking background job pipeline compiling Fourth Schedule DMF (Part III) and PMF (Part II) PDFs with cover page, dynamic TOC, continuous Bates stamping, outline bookmarks, and a 3-tier `<= 10.0 MB` compression/split cascade.
@@ -67,10 +67,10 @@ Collects application setup one question at a time with linear progress tracking 
 
 ---
 
-### 2.3 Unified Section Workspace & Guided Filing Steps (`/submissions/[id]`)
-Keeps form controls uncluttered in the center canvas while moving statutory explanations into the collapsible **Right Guide Drawer** (`? Open Guide`):
-- **Row 1 (Unified Section Bar):** Filing sections (`1. Legal & Setup`, `2. Certificates & QMS`, `3. Plant Master`, `4. Device Master`, `5. Undertakings`), `SUGAM Details`, `Compile & Export (10MB)`, `Evidence Vault`, plus searchable `All Steps` menu.
-- **Row 2 (Active Section Progress Bar & Named Step Chips):** Live progress bar (`X/Y (%)`) and directly clickable step chips allowing instant navigation across both completed and pending steps.
+### 2.3 Collapsible Section Workspace & Guided Filing Steps (`/submissions/[id]`)
+Keeps the center canvas clean and minimal (showing only the current section name and step title above the form) while moving regulatory explanations into the collapsible **Right Guide Drawer** (`Guide`):
+- **Slim Workspace Header Bar:** Single line with `Tracking ID`, overall progress bar, `Portal Details`, `Compile 10MB`, `Evidence Vault`, and `Guide` toggle.
+- **Collapsible Left Section Accordion (`~240px`):** Lists all 5 filing sections (`1. Legal & Setup`, `2. Certificates & QMS`, `3. Plant Master`, `4. Device Master`, `5. Undertakings`); only the active section expands to reveal its section progress bar and direct clickable steps, with a collapse toggle into a compact numbered rail.
 
 ![Unified Workspace and Guided Steps](screenshots/04_workspace_guided_steps.png)
 
@@ -112,7 +112,7 @@ Opens directly to **Device Master File (DMF)** and **Plant Master File (PMF)** c
 
 ```mermaid
 flowchart LR
-    FE["Next.js 14 Frontend<br/>(Dashboard, 6-Q Onboarding, Option-A Workspace)"]
+    FE["Next.js 14 Frontend<br/>(Dashboard, 6-Q Onboarding, Option-B Workspace)"]
     API["FastAPI v1 REST API<br/>(/api/v1/*)"]
     DB[("PostgreSQL 15<br/>(Port 5433)")]
     DISK[("StorageProvider<br/>(Local / S3)")]

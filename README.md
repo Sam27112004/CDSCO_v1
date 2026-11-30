@@ -23,8 +23,8 @@ A full-stack regulatory workspace and automated document engineering platform bu
 
 1. **6-Question Guided Onboarding (`/submissions/new`):**
    - Plain-language questionnaire covering intended Indian activity (`MD-14` Commercial Import vs `MD-7` Domestic Class C/D Manufacturing), device category (`Medical Device` vs `IVD`) with automatic statutory risk constraints, Device Family naming, 4 yes/no applicability flags, reusable corporate profiles, and a tailored launch summary.
-2. **Clean Unified Workspace (`/submissions/[id]`):**
-   - Top section bar combining filing stages (`Legal & Setup`, `Certificates & QMS`, `Plant Master`, `Device Master`, `Undertakings`) with `SUGAM Details`, `Compile & Export (10MB)`, and `Evidence Vault`, paired with a live section progress bar, clickable named step chips, searchable `All Steps` jump menu, and collapsible Right Guide Drawer.
+2. **Clean Collapsible Workspace (`/submissions/[id]`):**
+   - Slim single-line header bar (`Tracking ID`, overall progress bar, `Portal Details`, `Compile 10MB`, `Evidence Vault`, `Guide` toggle) paired with a ~240px collapsible Left Section Accordion (`Legal & Setup`, `Certificates & QMS`, `Plant Master`, `Device Master`, `Undertakings`) where only the active section expands to display its progress bar and directly clickable step list, alongside the single-form center canvas and collapsible Right Guide Drawer.
 3. **Engine 1 — Automated Statutory Document Generation:**
    - Dual fulfillment per slot (**Option A: Upload PDF/DOCX/Image** or **Option B: Generate via Guided Questions**) across 7 templates: Covering Letter, 15-Clause Essential Principles Checklist, Declaration of Conformity, Non-Commercial Undertaking, Fifth Schedule Undertaking, TR-6 BharatKosh Fee Summary, and Power of Attorney (`.docx` via `docxtpl` with 2.5" stamp-paper clearance and live in-browser PDF preview).
 4. **Evidence Vault & Cross-Step Reuse:**
