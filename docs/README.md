@@ -3,25 +3,35 @@
 
 > [!IMPORTANT]
 > **Start Here for Handover & Evaluation:**
-> 1. **[`PROJECT_DOCUMENTATION.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md)** — Complete project overview, implemented feature walkthrough (with screenshot & video slots), architecture, API reference, setup instructions, and Phase 3 scope.
-> 2. **[`MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md)** — Deep technical engineering manual (repository file map, data model internals, PyMuPDF/WeasyPrint fallback mechanics, and developer onboarding).
-> 3. **[`project-status.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/project-status.md)** — Live checklist tracking completed Phase 1 & Phase 2 milestones and scheduled Phase 3 tasks.
+> 1. **[`PROJECT_DOCUMENTATION.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md)** — Complete project overview, working application walkthrough (with screenshot & video slots), Engine 1/2 summary, REST API table, setup commands, and packaging guide.
+> 2. **[`MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md)** — Deep technical engineering manual (repository file map, data model internals, PyMuPDF/WeasyPrint fallback mechanics, developer pitfalls, and architecture).
+> 3. **[`project-status.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/project-status.md)** — Live checklist tracking completed Phase 1 & Phase 2 tasks and scheduled Phase 3 backlog.
 
 ---
 
-## 1. Active Design & Product Documentation
+## 1. Top-Level Documentation (`docs/`)
 
 | Document | Focus & Audience | Link |
 | :--- | :--- | :--- |
-| **Consolidated Project Documentation** | End-to-end report, workflow walkthrough, API inventory, verification guide, and visual media slots | [PROJECT_DOCUMENTATION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md) |
-| **Master Handover & Architecture** | Comprehensive engineering reference for incoming developers and system architects | [MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md) |
-| **Revised UI/UX Walkthroughs (03.5)** | Active guided questionnaire, Option-A section workspace, Right Guide Drawer, and Evidence Vault specs | [03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md) |
-| **Live Engineering Status** | Granular Phase 1, Phase 2, and Phase 3 milestone tracking | [project-status.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/project-status.md) |
-| **Regulatory Forms & Dossier Matrix** | Statutory comparison across MD-14, MD-7, MD-3, MD-4, MD-8, MD-12, MD-16, and Fourth Schedule chapters | [05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md) |
+| **Project Documentation** | Consolidated product report, working application walkthrough, API inventory, setup quickstart, and visual media slots | [PROJECT_DOCUMENTATION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md) |
+| **Master Handover & Architecture** | Comprehensive engineering architecture, internal mechanics, repository map, and troubleshooting playbook | [MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md) |
+| **Live Engineering Status** | Granular Phase 1, Phase 2, and Phase 3 milestone checklist | [project-status.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/project-status.md) |
 
 ---
 
-## 2. Technical Engineering Reference Suite (`docs/technical_reference/`)
+## 2. Product Design & Regulatory Specs (`docs/product_design/`)
+
+| # | Document Title | Scope & Focus | Direct Link |
+| :- | :--- | :--- | :--- |
+| **01** | **Project Concept & Vision** | Business case, Indian medical device licensing pain points, platform overview, and ROI | [01_PROJECT_CONCEPT_AND_VISION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/01_PROJECT_CONCEPT_AND_VISION.md) |
+| **02** | **User Requirements & Capabilities** | Stakeholder personas (Authorized Indian Agent, Foreign Manufacturer, RA Specialist) and Jobs-to-be-Done | [02_USER_REQUIREMENTS_AND_CAPABILITIES.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/02_USER_REQUIREMENTS_AND_CAPABILITIES.md) |
+| **03.5** | **UI/UX Design & Screen Walkthroughs** | Guided questionnaire onboarding, Option-A workspace layout, Right Guide Drawer, and Evidence Vault specs | [03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md) |
+| **04** | **Conceptual System Design** | Early architectural blueprints, data components, conditional checklist trees, and pre-submission concepts | [04_CONCEPTUAL_SYSTEM_DESIGN.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/04_CONCEPTUAL_SYSTEM_DESIGN.md) |
+| **05** | **Regulatory Forms & Dossier Matrix** | Statutory comparison across MD-14, MD-7, MD-3, MD-4, MD-8, MD-12, MD-16, and Fourth Schedule DMF/PMF chapters | [05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md) |
+
+---
+
+## 3. Technical Engineering Reference Suite (`docs/technical_reference/`)
 
 | # | Document Title | Scope & Focus | Direct Link |
 | :- | :--- | :--- | :--- |
@@ -33,14 +43,3 @@
 | **06** | **Team Distribution & Workflow** | Sequential roadmap, WBS checklists, and phase gate criteria | [06_TEAM_DISTRIBUTION_AND_SEQUENTIAL_WORKFLOW.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/technical_reference/06_TEAM_DISTRIBUTION_AND_SEQUENTIAL_WORKFLOW.md) |
 | **07** | **Verification & Test Traceability** | Requirements Traceability Matrix mapping functional/NFRs to test suites | [07_SYSTEM_VERIFICATION_AND_TEST_TRACEABILITY.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/technical_reference/07_SYSTEM_VERIFICATION_AND_TEST_TRACEABILITY.md) |
 | **08** | **CDSCO Portal Web-Form Specification** | Field-by-field mapping of live SUGAM portal tabs and connected checklist slots | [08_CDSCO_PORTAL_WEBFORM_FIELDS_SPECIFICATION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/technical_reference/08_CDSCO_PORTAL_WEBFORM_FIELDS_SPECIFICATION.md) |
-
----
-
-## 3. Background & Early Inception Archive
-
-Retained for project history and design evolution context:
-
-- [`01_PROJECT_CONCEPT_AND_VISION.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/01_PROJECT_CONCEPT_AND_VISION.md) — Initial product vision and market pain points.
-- [`02_USER_REQUIREMENTS_AND_CAPABILITIES.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/02_USER_REQUIREMENTS_AND_CAPABILITIES.md) — Stakeholder personas and Jobs-to-be-Done.
-- [`03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md) — **Archived Phase 1 baseline** (superseded by `03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md` and the current Option-A section UI).
-- [`04_CONCEPTUAL_SYSTEM_DESIGN.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/04_CONCEPTUAL_SYSTEM_DESIGN.md) — Pre-implementation architectural concepts.

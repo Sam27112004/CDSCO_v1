@@ -21,7 +21,7 @@ You implement **one atomic sub-task at a time**, stop, report, and wait for user
    - **Engine 1 (Jinja2/docxtpl) & Engine 2 (PyMuPDF/pikepdf):** `docs/technical_reference/05_DOCUMENT_ENGINES_AND_FULFILLMENT_LOGIC.md`
    - **Team Distribution, Phase WBS & Hand-Off Gates:** `docs/technical_reference/06_TEAM_DISTRIBUTION_AND_SEQUENTIAL_WORKFLOW.md`
    - **Requirements Traceability Matrix (RTM) & Test Specifications:** `docs/technical_reference/07_SYSTEM_VERIFICATION_AND_TEST_TRACEABILITY.md`
-   - **Regulatory Forms & Fourth Schedule Hierarchy:** `docs/05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md`
+   - **Regulatory Forms & Fourth Schedule Hierarchy:** `docs/product_design/05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md`
    - **Primary Official Checklists:** `md/` (General MD) and `ivd/` (IVD) directories
 3. Cross-check existing code before adding anything — never duplicate or contradict existing implementations.
 

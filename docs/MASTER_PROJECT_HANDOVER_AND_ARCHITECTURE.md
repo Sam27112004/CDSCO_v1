@@ -542,13 +542,13 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 │
 ├── docs/                                  # Project Documentation Suite
 │   ├── diagrams/                          # Architecture SVG/HTML diagrams
+│   ├── product_design/                    # Product Vision, Personas, UI/UX (03.5) & Form Matrix (01-05)
+│   │   ├── 01_PROJECT_CONCEPT_AND_VISION.md
+│   │   ├── 02_USER_REQUIREMENTS_AND_CAPABILITIES.md
+│   │   ├── 03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md
+│   │   ├── 04_CONCEPTUAL_SYSTEM_DESIGN.md
+│   │   └── 05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md
 │   ├── technical_reference/               # Formal Engineering Specifications (01 through 08)
-│   ├── 01_PROJECT_CONCEPT_AND_VISION.md   # High-level business pitch & vision
-│   ├── 02_USER_REQUIREMENTS_AND_CAPABILITIES.md # Personas & Jobs-to-be-Done
-│   ├── 03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md # Original Phase 1 baseline wireframes
-│   ├── 03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md # Revised Guided Journey UI/UX baseline
-│   ├── 04_CONCEPTUAL_SYSTEM_DESIGN.md     # Pre-implementation architectural blueprints
-│   ├── 05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md # Comparative form matrices
 │   ├── MASTER_PROJECT_HANDOVER_AND_ARCHITECTURE.md # THIS MASTER DOCUMENT
 │   ├── PROJECT_DOCUMENTATION.md           # Consolidated project overview, walkthrough & media slots
 │   ├── project-status.md                  # Granular task tracking & milestone checklist
@@ -608,73 +608,17 @@ c:\Users\Sam\Documents\MyData\Projects\CDSCO_new\
 - **PostgreSQL:** Version 15 or higher (or Docker).
 - **Git:** Version 2.30+.
 
-### 9.2 Running the Application
+### 9.2 Running the Application & Verification Suite
 
-#### Option A: One-Command Docker Setup (Recommended)
-From the project root:
-```bash
-docker compose up --build
-```
-This automatically boots:
-- PostgreSQL 15 on port `5433` (container: `cdsco-postgres`).
-- FastAPI backend on `http://localhost:8000` (Swagger docs: `http://localhost:8000/docs`).
-- Next.js 14 frontend on `http://localhost:3000`.
-
-#### Option B: Local Host Development Setup
-
-**1. Start the Database Container:**
-```powershell
-docker run -d --name cdsco-postgres -p 5433:5432 -e POSTGRES_USER=cdsco_user -e POSTGRES_PASSWORD=cdsco_password -e POSTGRES_DB=cdsco_db postgres:15-alpine
-```
-
-**2. Setup & Run the Backend:**
-```powershell
-# In terminal 1 (project root):
-cd backend
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt -r requirements-dev.txt
-
-# Run migrations:
-alembic upgrade head
-
-# Start FastAPI dev server:
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-**3. Setup & Run the Frontend:**
-```powershell
-# In terminal 2:
-cd frontend
-npm install
-npm run dev
-```
-Open `http://localhost:3000` in your web browser.
+Canonical quickstart commands (Docker Compose on ports `3000`/`8000`/`5433`, local Windows PowerShell setup, and clean source archiving via `git archive`) as well as the full backend/frontend test commands are maintained in a single place:
+- See [`PROJECT_DOCUMENTATION.md` Section 6](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md#L216-L258) and root [`README.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/README.md).
+- **Expected Baseline Quality Gates:**
+  - `backend\.venv\Scripts\pytest -q` (requires PostgreSQL on host port `5433`): **`218 passed`**.
+  - `npm --prefix frontend run lint`, `npx tsc --noEmit`, `npm --prefix frontend run build`: **0 errors/warnings**.
 
 ---
 
-### 9.3 How to Run the Verification Test Suite
-
-Every change to the codebase must pass all automated test suites before committing:
-
-**1. Backend Automated Pytest Suite (218 Tests — requires PostgreSQL running on port 5433 for API tests):**
-```powershell
-# Run from repository root:
-backend\.venv\Scripts\pytest -q
-```
-*Expected Output (with PostgreSQL container running on port 5433):* `218 passed`.
-
-**2. Frontend TypeScript & Linting Checks:**
-```powershell
-cd frontend
-npm run lint       # Must return: No ESLint warnings or errors
-npx tsc --noEmit   # Must return 0 type errors
-npm run build      # Must successfully compile and generate all Next.js static pages
-```
-
----
-
-### 9.4 Common Pitfalls & Solutions
+### 9.3 Common Pitfalls & Solutions
 
 1. **Database Port Conflict:**
    *Issue:* Trying to connect to port `5432` fails or connects to a local developer database.
@@ -694,14 +638,14 @@ npm run build      # Must successfully compile and generate all Next.js static p
 
 The project includes exhaustive documentation covering all aspects from business strategy to low-level byte streaming. Below is the directory of all reference files:
 
-### 10.1 Primary Documentation & Product Suite (`docs/`)
+### 10.1 Primary Documentation (`docs/`) & Product Design (`docs/product_design/`)
+- [docs/README.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/README.md): Central index organizing all product, architecture, and technical reference manuals.
 - [PROJECT_DOCUMENTATION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/PROJECT_DOCUMENTATION.md): Consolidated project report, workflow walkthrough (with prepared screenshot and demo video slots), API reference, and Phase 3 handover summary.
-- [01_PROJECT_CONCEPT_AND_VISION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/01_PROJECT_CONCEPT_AND_VISION.md): The executive vision, business case, core pain points in Indian medical device licensing, platform overview, and ROI.
-- [02_USER_REQUIREMENTS_AND_CAPABILITIES.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/02_USER_REQUIREMENTS_AND_CAPABILITIES.md): Detailed user personas (Authorized Indian Agent, Foreign Legal Manufacturer, Lead RA Specialist), user stories, and Jobs-to-be-Done (JTBD).
-- [03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/03_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md): Initial Phase 1 UI wireframe specification (Portfolio Dashboard, 3-Step Setup Wizard, Split-Screen Entity Workspace).
-- [03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md): **Revised Active UI/UX Baseline** — Questionnaire-first onboarding, Clean Journey Workspace (Horizontal Top Journey Bar + Collapsible Right Guide Drawer), Split Step-by-Step Sub-Parts + One-Page Toggle, Chapter-by-Chapter DMF/PMF Builder, and Linked Evidence Vault.
-- [04_CONCEPTUAL_SYSTEM_DESIGN.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/04_CONCEPTUAL_SYSTEM_DESIGN.md): Conceptual architectural models created during product inception: data components, conditional checklist trees, and pre-submission checks.
-- [05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md): Detailed comparative regulatory matrices across all 7 MDR 2017 application streams, statutory checklists, and Fourth Schedule DMF/PMF structures.
+- [01_PROJECT_CONCEPT_AND_VISION.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/01_PROJECT_CONCEPT_AND_VISION.md): Executive vision, business case, core pain points in Indian medical device licensing, platform overview, and ROI.
+- [02_USER_REQUIREMENTS_AND_CAPABILITIES.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/02_USER_REQUIREMENTS_AND_CAPABILITIES.md): Detailed user personas (Authorized Indian Agent, Foreign Legal Manufacturer, Lead RA Specialist), user stories, and Jobs-to-be-Done (JTBD).
+- [03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md): **Active UI/UX Baseline** — Questionnaire-first onboarding, Unified Section Workspace (Section Bar + Progress Bar + Named Step Chips + Right Guide Drawer), Split Step-by-Step Sub-Parts + One-Page Toggle, Chapter-by-Chapter DMF/PMF Builder, and Searchable Linked Evidence Vault.
+- [04_CONCEPTUAL_SYSTEM_DESIGN.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/04_CONCEPTUAL_SYSTEM_DESIGN.md): Conceptual architectural models created during product inception: data components, conditional checklist trees, and pre-submission checks.
+- [05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/product_design/05_REGULATORY_FORMS_AND_DOSSIER_MATRIX.md): Detailed comparative regulatory matrices across all 7 MDR 2017 application streams, statutory checklists, and Fourth Schedule DMF/PMF structures.
 
 ### 10.2 Technical Engineering Reference Suite (`docs/technical_reference/`)
 - [01_PROJECT_CHARTER_AND_SCOPE.md](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/technical_reference/01_PROJECT_CHARTER_AND_SCOPE.md): Formal engineering charter, jurisdictional boundaries, regulatory standards (ISO 13485, ISO 14971, IEC 60601), and project acceptance criteria.
@@ -718,58 +662,16 @@ The project includes exhaustive documentation covering all aspects from business
 
 ---
 
-## 11. Implementation Roadmap & What Remains
+## 11. Implementation Roadmap & Phase Status
 
-The project follows a strict 3-Phase sequential workflow:
+Granular atomic task checklists (`1.1`–`3.5`) live solely in [`docs/project-status.md`](file:///c:/Users/Sam/Documents/MyData/Projects/CDSCO_new/docs/project-status.md). At an architectural milestone level:
 
-### Phase 1: Platform Core, Ingestion & Workspace Shell - 100% COMPLETE
-- [x] Database scaffolding & Alembic migrations (Task 1.1)
-- [x] Statutory blueprints for Form MD-14 & Form MD-7 (Task 1.2)
-- [x] Pluggable Storage Provider (Local & S3) (Task 1.3)
-- [x] Evidence Ingestion Service with RFC 7233 byte-range streaming & auto-conversion (Task 1.4)
-- [x] Next.js 14 Workspace UI (Dashboard, Setup Wizard, Workspace, Dropzone, PDF.js Modal) (Task 1.5)
-- [x] Profile Management (Applicant, Foreign Manufacturer, Indian Agent, Domestic Site) (Task 1.6)
-
-### Phase 2: Document Generation & Master Dossier Assembly - 100% COMPLETE
-- [x] **Task 2.1: Statutory Jinja2 & Word Templates**
-  - [x] `covering_letter.html` (Import & Domestic routes)
-  - [x] `essential_principles.html` (15 clauses of Appendix II)
-  - [x] `declaration_of_conformity.html` (Manufacturer DoC)
-  - [x] `non_commercial_undertaking.html` & `fifth_schedule_undertaking.html`
-  - [x] `tr6_fee_challan_summary.html` (BharatKosh Fee Summary)
-  - [x] `power_of_attorney_proforma.docx` (docxtpl with 2.5" stamp-paper clearance)
-- [x] **Task 2.2: Engine 1 Guided Form Questionnaire Pipeline**
-  - [x] `GeneratorService` with context resolution & WeasyPrint/PyMuPDF fallback (Task 2.2.1)
-  - [x] `POST /api/v1/submissions/{id}/slots/{slot_id}/generate` endpoint (Task 2.2.2)
-  - [x] `DynamicFormRenderer` component with React Hook Form & Zod schemas (Task 2.2.3)
-  - [x] Dual Fulfillment Toggle (Option A: Upload vs Option B: Generate) in UI (Task 2.2.4)
-- [x] **Task 2.3: Engine 2 Master Dossier Assembly & Bates Stamping (DMF & PMF)**
-  - [x] Define Fourth Schedule statutory chapter sequence models (DMF Part III & PMF Part II) (Task 2.3.1)
-  - [x] Build `AssemblyService` using PyMuPDF (Two-pass page offsets, Cover Page, Dynamic TOC, sequential merge, continuous Bates stamping `{prefix}-{page:04d}`) (Task 2.3.2)
-- [x] **Task 2.4: Strict 10MB Portal Threshold Downsampling Loop**
-  - [x] pikepdf lossless stream deflation and unreferenced object cleanup (Task 2.4.1)
-  - [x] PIL raster image downsampling to 150 DPI JPEG at 80% quality (Task 2.4.2)
-  - [x] Tier 3 Statutory Split Strategy (Core Technical Dossier $\le 5\text{MB}$ + discrete Annexures $\le 10\text{MB}$) (Task 2.4.3)
-- [x] **Task 2.5: Assembly Console UI & Asynchronous Job Status**
-  - [x] Configure FastAPI `BackgroundTasks` runner for non-blocking assembly (Task 2.5.1)
-  - [x] Build `POST /api/v1/submissions/{id}/dossiers/{type}/assemble` (returns 202 Accepted `{ job_id }`) (Task 2.5.2)
-  - [x] Build `GET /api/v1/jobs/{job_id}` polling endpoint for progress & compression stats (Task 2.5.3)
-  - [x] Build Assembly Center UI view in Next.js (chapter tree, Bates config, 10MB threshold gauge) (Task 2.5.4)
-- [x] **Task 2.6: UI/UX Rework (Ref: `docs/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md`)**
-  - [x] 2.6.1: Redesign `/submissions/new` into 6-question plain-language onboarding questionnaire
-  - [x] 2.6.2: Rework `/submissions/[id]` with Horizontal Top Journey Bar, Form-Only Canvas, and collapsible Right Guide Drawer
-  - [x] 2.6.3: Upgrade Docassemble `DynamicFormRenderer` with sequential Split Sub-Parts (Lock & Advance) + `Split | One Page` toggle
-  - [x] 2.6.4: Upgrade `PortalFieldsTab` with sequential Split Sub-Parts (Lock & Advance) + `Split | One Page` toggle
-  - [x] 2.6.5: Streamline `AssemblyCenterTab` into Chapter-by-Chapter Journey Bar + linked-document Evidence Vault view
-  - [x] 2.6.6: Align Submissions Dashboard (`/`) and global navigation with `03.5` Screen 1
-
-### Phase 3: Regulatory Intelligence, SUGAM Co-Pilot & Production Hardening - SCHEDULED
-- [ ] **Task 3.0:** Multi-Pathway Blueprints (Form MD-3, MD-4, MD-8, MD-12, MD-16, IVDs)
-- [ ] **Task 3.1:** Continuous Pre-Submission Validation Engine (Multi-tier statutory rules: Blockers, Errors, Warnings)
-- [ ] **Task 3.2:** Slide-Out Validation Diagnostics Drawer UI
-- [ ] **Task 3.3:** Interactive SUGAM Live Portal Filing Co-Pilot (5-tab mapping, 1-click clipboard)
-- [ ] **Task 3.4:** Standardized Offline ZIP Package Exporter (`manifest.json` and numbered folders)
-- [ ] **Task 3.5:** Production Hardening (S3StorageProvider, Docker Compose production profiling)
+- **Phase 1 — Platform Core, Ingestion & Workspace Shell (`100% Complete`):** PostgreSQL 15 + Alembic schemas, declarative Form MD-14/MD-7 blueprints, Local/S3 `StorageProvider`, RFC 7233 Evidence Vault ingestion/streaming, corporate Profile Manager, and Next.js 14 application shell.
+- **Phase 2 — Document Generation, Master Dossier Assembly & UX Rework (`100% Complete`):**
+  - **Engine 1 (`Task 2.1`–`2.2`):** 6 Jinja2 HTML statutory templates (`WeasyPrint` / `PyMuPDF.Story` fallback) + `power_of_attorney_proforma.docx` (`docxtpl`), `GeneratorService`, and `DynamicFormRenderer` dual-fulfillment controls.
+  - **Engine 2 & 10MB Loop (`Task 2.3`–`2.5`):** Fourth Schedule DMF/PMF manifests, two-pass Bates + TOC PDF compilation, 3-tier `<= 10.0 MB` compression/split cascade (`pikepdf` / Pillow / Core + Annexures), and async `BackgroundTasks` job polling.
+  - **UI/UX Rework & Post-Test Fixes (`Task 2.6`, Ref: `docs/product_design/03.5_UI_UX_DESIGN_AND_SCREEN_WALKTHROUGHS.md`):** 6-question onboarding, Option-A Unified Section Bar + Named Step Chips, collapsible Right Guide Drawer, Split/One-Page portal capture, searchable Evidence Vault reuse, direct `Compile & Export (10MB)` compiler, and non-auto-advancing document preview.
+- **Phase 3 — Regulatory Intelligence, SUGAM Co-Pilot & Hardening (`Scheduled for Handover`):** Multi-pathway blueprints (`MD-3`, `MD-4`, `MD-8`, `MD-12`, `MD-16`), declarative pre-flight validation engine & Diagnostics Drawer, 5-tab SUGAM Portal Co-Pilot, structured offline ZIP package exporter, and S3 production hardening.
 
 ---
 
