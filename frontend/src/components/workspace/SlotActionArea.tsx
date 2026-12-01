@@ -201,15 +201,13 @@ export function SlotActionArea({
   }, [entity.id, canGenerate, entity.fulfillment_mode, entity.evidence_links]);
 
   const handleUnlink = async (linkId: string) => {
-    if (confirm("Are you sure you want to detach this document from this slot?")) {
-      try {
-        await unlinkEvidence.mutateAsync({
-          submissionId: subId,
-          linkId,
-        });
-      } catch (err) {
-        console.error("Failed to detach evidence link:", err);
-      }
+    try {
+      await unlinkEvidence.mutateAsync({
+        submissionId: subId,
+        linkId,
+      });
+    } catch (err) {
+      console.error("Failed to detach evidence link:", err);
     }
   };
 

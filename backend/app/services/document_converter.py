@@ -118,7 +118,9 @@ class DocumentConverter:
     def _convert_image_to_pdf(cls, stream: BinaryIO, ext: str) -> ConvertedDocument:
         """Converts single or multi-frame image into a standardized PDF."""
         try:
-            pil_img = Image.open(stream)
+            stream.seek(0)
+            mem_stream = stream if isinstance(stream, io.BytesIO) else io.BytesIO(stream.read())
+            pil_img = Image.open(mem_stream)
             frames = []
             num_frames = getattr(pil_img, "n_frames", 1)
 
@@ -171,7 +173,10 @@ class DocumentConverter:
     def _convert_docx_to_pdf(cls, stream: BinaryIO) -> ConvertedDocument:
         """Converts Microsoft Word DOCX to HTML via mammoth and renders to PDF via PyMuPDF Story."""
         try:
-            conversion_res = mammoth.convert_to_html(stream)
+            # Wrap SpooledTemporaryFile (whose .name is an int fd on Linux) in BytesIO for mammoth
+            stream.seek(0)
+            mem_stream = stream if isinstance(stream, io.BytesIO) else io.BytesIO(stream.read())
+            conversion_res = mammoth.convert_to_html(mem_stream)
             raw_html = conversion_res.value
 
             # Wrap in clean, print-friendly styling suitable for A4 CDSCO dossiers
