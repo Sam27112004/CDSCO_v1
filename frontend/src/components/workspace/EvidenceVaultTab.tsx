@@ -16,7 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { Submission, SubmissionEntity } from "@/types/regulatory";
-import { useLinkEvidence, useUnlinkEvidence } from "@/hooks/useEvidence";
+import {
+  useDeleteEvidence,
+  useLinkEvidence,
+  useUnlinkEvidence,
+} from "@/hooks/useEvidence";
 import { extractVaultDocuments, formatFileSize, VaultDocumentEntry } from "@/lib/evidence-vault";
 import { FileUploadDropzone } from "./FileUploadDropzone";
 
@@ -46,24 +50,21 @@ export function EvidenceVaultTab({
 
   const linkMutation = useLinkEvidence();
   const unlinkMutation = useUnlinkEvidence();
+  const deleteMutation = useDeleteEvidence();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [previewDoc, setPreviewDoc] = useState<VaultDocumentEntry | null>(null);
   const [linkingDocId, setLinkingDocId] = useState<string | null>(null);
+  const [confirmDeleteDocId, setConfirmDeleteDocId] = useState<string | null>(null);
   const [linkStepSearch, setLinkStepSearch] = useState("");
   const [showUploadPanel, setShowUploadPanel] = useState(false);
   const [uploadStepSearch, setUploadStepSearch] = useState("");
 
-  const defaultUploadTarget = useMemo(() => {
-    const missing = entities.find((e) => (e.evidence_links?.length || 0) === 0);
-    return missing?.id || entities[0]?.id || "";
-  }, [entities]);
-
-  const [uploadTargetEntityId, setUploadTargetEntityId] = useState<string>("");
+  const [uploadTargetEntityId, setUploadTargetEntityId] = useState<string>("VAULT_ONLY");
   const selectedUploadEntity = useMemo(() => {
-    const targetId = uploadTargetEntityId || defaultUploadTarget;
-    return entities.find((e) => e.id === targetId) || entities[0];
-  }, [entities, uploadTargetEntityId, defaultUploadTarget]);
+    if (uploadTargetEntityId === "VAULT_ONLY") return null;
+    return entities.find((e) => e.id === uploadTargetEntityId) || null;
+  }, [entities, uploadTargetEntityId]);
 
   const filteredUploadTargets = useMemo(() => {
     const q = uploadStepSearch.trim().toLowerCase();
@@ -129,6 +130,21 @@ export function EvidenceVaultTab({
     }
   };
 
+  const handlePermanentDelete = async (documentId: string) => {
+    try {
+      await deleteMutation.mutateAsync({
+        submissionId: submission.id,
+        documentId,
+      });
+      setConfirmDeleteDocId(null);
+      if (linkingDocId === documentId) {
+        setLinkingDocId(null);
+      }
+    } catch (err) {
+      console.error("Failed to permanently delete document:", err);
+    }
+  };
+
   return (
     <div className="space-y-5 pb-12">
       {/* Header Banner */}
@@ -139,18 +155,17 @@ export function EvidenceVaultTab({
             <span>Evidence Vault</span>
           </div>
           <h2 className="text-base font-bold text-slate-900 mt-0.5">
-            Reusable Linked Documents ({vaultDocs.length})
+            Submission Document Repository ({vaultDocs.length})
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Upload documents once and link them across multiple checklist steps or dossier chapters.
+            Upload files once, attach or detach across checklist steps freely, and permanently delete only here.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setShowUploadPanel((v) => !v)}
-          disabled={entities.length === 0}
-          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50 transition-colors shrink-0"
+          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors shrink-0"
         >
           {showUploadPanel ? (
             <>
@@ -160,84 +175,100 @@ export function EvidenceVaultTab({
           ) : (
             <>
               <Plus className="h-3.5 w-3.5" />
-              <span>Upload &amp; Link New File</span>
+              <span>Upload New File</span>
             </>
           )}
         </button>
       </div>
 
-      {/* Inline Upload & Link Drawer with Searchable Step Picker */}
-      {showUploadPanel && selectedUploadEntity && (
+      {/* Inline Upload Drawer: Upload to Vault Only or Attach Directly to a Step */}
+      {showUploadPanel && (
         <div className="rounded-2xl border border-blue-200 bg-white p-5 shadow-xs space-y-4">
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-blue-700 flex items-center gap-1.5">
               <UploadCloud className="h-4 w-4" />
-              <span>Upload File &amp; Attach to Step</span>
+              <span>Upload to Evidence Vault</span>
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Search and select the primary step this file satisfies, then upload below.
+              Keep the file stored in your Vault for later, or optionally choose a step to attach right away.
             </p>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-slate-700">
-                Selected Step:{" "}
+                Attach Target:{" "}
                 <strong className="text-blue-700">
-                  {selectedUploadEntity.slot_title}
+                  {selectedUploadEntity
+                    ? selectedUploadEntity.slot_title
+                    : "Store in Vault Only (Attach Later)"}
                 </strong>
               </span>
             </div>
 
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-              <input
-                type="text"
-                value={uploadStepSearch}
-                onChange={(e) => setUploadStepSearch(e.target.value)}
-                placeholder="Search target requirement step..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
-              />
-            </div>
+            {entities.length > 0 && (
+              <>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={uploadStepSearch}
+                    onChange={(e) => setUploadStepSearch(e.target.value)}
+                    placeholder="Optional: search a step to attach immediately..."
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  />
+                </div>
 
-            <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
-              {filteredUploadTargets.map((ent) => {
-                const isSelected = ent.id === selectedUploadEntity.id;
-                const isDone = (ent.evidence_links?.length || 0) > 0;
-                return (
+                <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
                   <button
-                    key={ent.id}
                     type="button"
-                    onClick={() => setUploadTargetEntityId(ent.id)}
+                    onClick={() => setUploadTargetEntityId("VAULT_ONLY")}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
-                      isSelected
+                      uploadTargetEntityId === "VAULT_ONLY"
                         ? "bg-blue-50 text-blue-900 font-semibold"
                         : "hover:bg-slate-50 text-slate-700"
                     }`}
                   >
-                    <span className="truncate">{ent.slot_title}</span>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        isDone
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {isDone ? "Done" : "Pending"}
+                    <span>Store in Evidence Vault Only (Attach Later)</span>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                      Vault Only
                     </span>
                   </button>
-                );
-              })}
-              {filteredUploadTargets.length === 0 && (
-                <p className="p-3 text-center text-xs text-slate-400">
-                  No steps match &ldquo;{uploadStepSearch}&rdquo;.
-                </p>
-              )}
-            </div>
+
+                  {filteredUploadTargets.map((ent) => {
+                    const isSelected = ent.id === uploadTargetEntityId;
+                    const isDone = (ent.evidence_links?.length || 0) > 0;
+                    return (
+                      <button
+                        key={ent.id}
+                        type="button"
+                        onClick={() => setUploadTargetEntityId(ent.id)}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
+                          isSelected
+                            ? "bg-blue-50 text-blue-900 font-semibold"
+                            : "hover:bg-slate-50 text-slate-700"
+                        }`}
+                      >
+                        <span className="truncate">{ent.slot_title}</span>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            isDone
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {isDone ? "Done" : "Pending"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
 
           <FileUploadDropzone
-            key={selectedUploadEntity.id}
+            key={selectedUploadEntity?.id || "VAULT_ONLY"}
             submissionId={submission.id}
             entity={selectedUploadEntity}
             onUploadComplete={() => setShowUploadPanel(false)}
@@ -361,7 +392,45 @@ export function EvidenceVaultTab({
                         className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 transition-colors"
                       >
                         <Link2 className="h-3.5 w-3.5" />
-                        <span>Reuse in Step</span>
+                        <span>
+                          {doc.links.length > 0 ? "Reuse in Step" : "Attach to Step"}
+                        </span>
+                      </button>
+                    )}
+
+                    {confirmDeleteDocId === doc.documentId ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePermanentDelete(doc.documentId)}
+                          disabled={deleteMutation.isPending}
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60 transition-colors"
+                        >
+                          {deleteMutation.isPending ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>Confirm Delete</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteDocId(null)}
+                          disabled={deleteMutation.isPending}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteDocId(doc.documentId)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors"
+                        title="Permanently delete file from Evidence Vault"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Delete</span>
                       </button>
                     )}
                   </div>
@@ -372,34 +441,40 @@ export function EvidenceVaultTab({
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Used In ({doc.links.length}):
                   </span>
-                  {doc.links.map((ref) => (
-                    <span
-                      key={ref.linkId}
-                      className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 pl-2.5 pr-1.5 py-0.5 text-[11px] font-semibold text-emerald-800"
-                    >
-                      {onNavigateToSlot ? (
+                  {doc.links.length === 0 ? (
+                    <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+                      Unlinked — Stored in Vault
+                    </span>
+                  ) : (
+                    doc.links.map((ref) => (
+                      <span
+                        key={ref.linkId}
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 pl-2.5 pr-1.5 py-0.5 text-[11px] font-semibold text-emerald-800"
+                      >
+                        {onNavigateToSlot ? (
+                          <button
+                            type="button"
+                            onClick={() => onNavigateToSlot(ref.slotId)}
+                            className="hover:underline"
+                            title={`Jump to ${ref.slotTitle}`}
+                          >
+                            {ref.slotTitle}
+                          </button>
+                        ) : (
+                          <span>{ref.slotTitle}</span>
+                        )}
                         <button
                           type="button"
-                          onClick={() => onNavigateToSlot(ref.slotId)}
-                          className="hover:underline"
-                          title={`Jump to ${ref.slotTitle}`}
+                          onClick={() => handleUnlink(ref.linkId)}
+                          disabled={unlinkMutation.isPending}
+                          className="rounded-full p-0.5 text-emerald-700 hover:bg-amber-100 hover:text-amber-900 transition-colors"
+                          title="Detach from this step (file remains in Vault)"
                         >
-                          {ref.slotTitle}
+                          <X className="h-3 w-3" />
                         </button>
-                      ) : (
-                        <span>{ref.slotTitle}</span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleUnlink(ref.linkId)}
-                        disabled={unlinkMutation.isPending}
-                        className="rounded-full p-0.5 text-emerald-700 hover:bg-red-100 hover:text-red-700 transition-colors"
-                        title="Detach from this step"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </span>
-                  ))}
+                      </span>
+                    ))
+                  )}
                 </div>
 
                 {/* Searchable Inline Link-to-Another-Step Picker */}

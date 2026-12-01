@@ -20,6 +20,11 @@ export interface UnlinkEvidenceParams {
   linkId: string;
 }
 
+export interface DeleteEvidenceParams {
+  submissionId: string;
+  documentId: string;
+}
+
 export function useUploadEvidence() {
   const queryClient = useQueryClient();
 
@@ -85,6 +90,26 @@ export function useUnlinkEvidence() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["submission", variables.submissionId],
+      });
+    },
+  });
+}
+
+export function useDeleteEvidence() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, DeleteEvidenceParams>({
+    mutationFn: async ({ submissionId, documentId }) => {
+      return apiClient.delete<void>(
+        `/submissions/${submissionId}/evidence/${documentId}`
+      );
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: ["submission", variables.submissionId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["evidence", variables.submissionId],
       });
     },
   });

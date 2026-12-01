@@ -68,11 +68,31 @@ def _build_detail_response(sub: Submission) -> SubmissionDetailResponse:
         sub.entities or [],
         key=lambda e: _slot_sort_key(e.slot_id, bp_order),
     )
+    sorted_docs = sorted(
+        sub.evidence_documents or [],
+        key=lambda d: d.uploaded_at,
+        reverse=True,
+    )
     return SubmissionDetailResponse(
         **summary.model_dump(),
         entities=[
             _build_entity_response(e, slot_map)
             for e in sorted_entities
+        ],
+        evidence_documents=[
+            {
+                "id": doc.id,
+                "submission_id": doc.submission_id,
+                "document_title": doc.document_title,
+                "original_filename": doc.original_filename,
+                "storage_path": doc.storage_path,
+                "mime_type": doc.mime_type,
+                "file_size_bytes": doc.file_size_bytes,
+                "page_count": doc.page_count,
+                "extracted_metadata": _compact_link_metadata(doc.extracted_metadata),
+                "uploaded_at": doc.uploaded_at,
+            }
+            for doc in sorted_docs
         ],
     )
 
@@ -271,6 +291,7 @@ async def create_submission(
             selectinload(Submission.entities)
             .selectinload(SubmissionEntity.evidence_links)
             .selectinload(EvidenceLink.document),
+            selectinload(Submission.evidence_documents),
             selectinload(Submission.validation_issues),
         )
     )
@@ -297,6 +318,7 @@ async def get_submission(
             selectinload(Submission.entities)
             .selectinload(SubmissionEntity.evidence_links)
             .selectinload(EvidenceLink.document),
+            selectinload(Submission.evidence_documents),
             selectinload(Submission.validation_issues),
         )
     )
@@ -375,6 +397,7 @@ async def update_submission(
             selectinload(Submission.entities)
             .selectinload(SubmissionEntity.evidence_links)
             .selectinload(EvidenceLink.document),
+            selectinload(Submission.evidence_documents),
             selectinload(Submission.validation_issues),
         )
     )

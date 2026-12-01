@@ -14,7 +14,7 @@ import { SubmissionEntity } from "@/types/regulatory";
 
 interface FileUploadDropzoneProps {
   submissionId: string;
-  entity: SubmissionEntity;
+  entity?: SubmissionEntity | null;
   onUploadComplete?: () => void;
 }
 
@@ -80,9 +80,9 @@ export function FileUploadDropzone({
     }
 
     setSelectedFile(file);
-    // Default document title to entity slot title or filename stem
+    // Default document title to filename stem or entity slot title
     const baseName = file.name.replace(/\.[^/.]+$/, "");
-    setDocumentTitle(baseName || entity.slot_title);
+    setDocumentTitle(baseName || entity?.slot_title || "Statutory Evidence");
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
@@ -136,18 +136,24 @@ export function FileUploadDropzone({
       setUploadProgress(70);
       setUploadPhase("Running pre-flight inspection & checksums...");
 
-      // Step 3: Link document to active slot entity
-      setUploadProgress(90);
-      setUploadPhase(`Associating with Slot ${entity.slot_id}...`);
-      await linkEvidence.mutateAsync({
-        submissionId,
-        evidenceDocumentId: uploadedDoc.id,
-        submissionEntityId: entity.id,
-        dossierChapter: entity.chapter,
-      });
+      // Step 3: Link document to active slot entity if provided
+      if (entity) {
+        setUploadProgress(90);
+        setUploadPhase(`Associating with Slot ${entity.slot_id}...`);
+        await linkEvidence.mutateAsync({
+          submissionId,
+          evidenceDocumentId: uploadedDoc.id,
+          submissionEntityId: entity.id,
+          dossierChapter: entity.chapter,
+        });
+      }
 
       setUploadProgress(100);
-      setUploadPhase("Document satisfied and cataloged!");
+      setUploadPhase(
+        entity
+          ? "Document satisfied and cataloged!"
+          : "Document uploaded to Evidence Vault!"
+      );
       setIsSuccess(true);
       setSelectedFile(null);
       setDocumentTitle("");
@@ -275,7 +281,11 @@ export function FileUploadDropzone({
               className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition-colors"
             >
               <UploadCloud className="h-3.5 w-3.5" />
-              <span>Upload & Link to Slot {entity.slot_id}</span>
+              <span>
+                {entity
+                  ? `Upload & Link to Slot ${entity.slot_id}`
+                  : "Upload to Evidence Vault"}
+              </span>
             </button>
           </div>
         </div>
@@ -307,9 +317,15 @@ export function FileUploadDropzone({
           <div className="flex items-center gap-2.5 text-emerald-900">
             <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
             <div>
-              <p className="text-xs font-bold">Evidence Document Successfully Linked!</p>
+              <p className="text-xs font-bold">
+                {entity
+                  ? "Evidence Document Successfully Linked!"
+                  : "Document Added to Evidence Vault!"}
+              </p>
               <p className="text-[11px] text-emerald-700">
-                Slot {entity.slot_id} is now satisfied and cataloged in the submission vault.
+                {entity
+                  ? `Slot ${entity.slot_id} is now satisfied and cataloged in the submission vault.`
+                  : "You can now attach this document to any checklist step from the Vault."}
               </p>
             </div>
           </div>

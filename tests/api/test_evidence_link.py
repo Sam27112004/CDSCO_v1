@@ -500,3 +500,80 @@ async def test_unlink_evidence_with_multiple_attachments_remains_satisfied(
         entity = res.scalar_one_or_none()
         assert entity is not None
         assert entity.status == "SATISFIED"
+
+
+@pytest.mark.asyncio
+async def test_detached_document_remains_in_submission_evidence_vault(
+    async_client: AsyncClient,
+    sample_submission_with_evidence,
+    temp_storage,
+):
+    """Verifies detaching the only link keeps the EvidenceDocument in GET /submissions/{id}."""
+    sub, doc = sample_submission_with_evidence
+
+    res_link = await async_client.post(
+        f"/api/v1/submissions/{sub.id}/evidence/link",
+        json={"document_id": str(doc.id), "slot_id": "1.0"},
+    )
+    assert res_link.status_code == 201
+    link_id = res_link.json()["id"]
+
+    res_del = await async_client.delete(
+        f"/api/v1/submissions/{sub.id}/evidence/links/{link_id}",
+    )
+    assert res_del.status_code == 204
+
+    res_detail = await async_client.get(f"/api/v1/submissions/{sub.id}")
+    assert res_detail.status_code == 200
+    detail = res_detail.json()
+
+    vault_ids = [d["id"] for d in detail["evidence_documents"]]
+    assert str(doc.id) in vault_ids
+    slot_one = next((e for e in detail["entities"] if e["slot_id"] == "1.0"), None)
+    assert slot_one is not None
+    assert slot_one["evidence_links"] == []
+    assert slot_one["status"] == "MISSING"
+
+
+@pytest.mark.asyncio
+async def test_delete_evidence_document_removes_from_vault_and_resets_slot(
+    async_client: AsyncClient,
+    sample_submission_with_evidence,
+    temp_storage,
+):
+    """Verifies permanent Vault delete removes binary, DB row, and resets linked empty slots."""
+    sub, _ = sample_submission_with_evidence
+    provider, tmp_path = temp_storage
+
+    pdf_bytes = make_pdf(pages=1, title="Disposable Vault File")
+    res_upload = await async_client.post(
+        f"/api/v1/submissions/{sub.id}/evidence/upload",
+        data={"document_title": "Disposable Cert"},
+        files={"file": ("disposable.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+    )
+    assert res_upload.status_code == 201
+    uploaded = res_upload.json()
+    doc_id = uploaded["id"]
+    stored_path = tmp_path / uploaded["storage_path"]
+    assert stored_path.exists()
+
+    res_link = await async_client.post(
+        f"/api/v1/submissions/{sub.id}/evidence/link",
+        json={"document_id": doc_id, "slot_id": "1.0"},
+    )
+    assert res_link.status_code == 201
+
+    res_perm_del = await async_client.delete(
+        f"/api/v1/submissions/{sub.id}/evidence/{doc_id}",
+    )
+    assert res_perm_del.status_code == 204
+    assert not stored_path.exists()
+
+    res_detail = await async_client.get(f"/api/v1/submissions/{sub.id}")
+    assert res_detail.status_code == 200
+    detail = res_detail.json()
+    assert all(d["id"] != doc_id for d in detail["evidence_documents"])
+
+    slot_one = next((e for e in detail["entities"] if e["slot_id"] == "1.0"), None)
+    assert slot_one is not None
+    assert slot_one["status"] == "MISSING"

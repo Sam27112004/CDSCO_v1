@@ -5,6 +5,8 @@ from typing import Any, Dict, List, Optional
 import uuid
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.evidence import EvidenceDocumentResponse
+
 
 class SubmissionCreate(BaseModel):
     """Payload to initialize a new statutory CDSCO submission."""
@@ -119,9 +121,10 @@ class SubmissionEntityResponse(BaseModel):
 
 
 class SubmissionDetailResponse(SubmissionSummaryResponse):
-    """Detailed submission workspace view including all slot entities."""
+    """Detailed submission workspace view including all slot entities and vault documents."""
 
     entities: List[SubmissionEntityResponse] = Field(default_factory=list)
+    evidence_documents: List[EvidenceDocumentResponse] = Field(default_factory=list)
 
     class Config:
         from_attributes = True

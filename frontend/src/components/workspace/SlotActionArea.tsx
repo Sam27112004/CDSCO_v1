@@ -323,7 +323,7 @@ export function SlotActionArea({
                       onClick={() => handleUnlink(link.id)}
                       disabled={unlinkEvidence.isPending}
                       className="rounded-lg p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                      title="Detach document from slot"
+                      title="Detach from this step (file remains in Evidence Vault)"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

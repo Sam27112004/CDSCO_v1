@@ -409,6 +409,25 @@ async def link_evidence_document(
     )
 
 
+async def _reset_entities_without_links(
+    db: AsyncSession, entity_ids: list[uuid.UUID]
+) -> None:
+    """Transitions any slot entities with zero remaining links back to MISSING."""
+    now = datetime.now(timezone.utc)
+    for entity_id in set(entity_ids):
+        stmt_rem = (
+            select(EvidenceLink.id)
+            .where(EvidenceLink.submission_entity_id == entity_id)
+            .limit(1)
+        )
+        has_remaining = (await db.execute(stmt_rem)).first() is not None
+        if not has_remaining:
+            entity = await db.get(SubmissionEntity, entity_id)
+            if entity:
+                entity.status = "MISSING"
+                entity.updated_at = now
+
+
 @router.delete(
     "/submissions/{submission_id}/evidence/links/{link_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -427,6 +446,7 @@ async def unlink_evidence_document(
 ):
     """Deletes an association between an evidence document and a slot.
 
+    The underlying EvidenceDocument remains in the submission Evidence Vault.
     Resets the slot state to MISSING if no other evidence documents remain linked.
     """
     stmt = select(EvidenceLink).where(
@@ -444,21 +464,65 @@ async def unlink_evidence_document(
     entity_id = link.submission_entity_id
     await db.delete(link)
     await db.flush()
-
-    # Check if other documents remain linked to this entity
-    stmt_rem = select(EvidenceLink).where(
-        EvidenceLink.submission_entity_id == entity_id,
-    )
-    res_rem = await db.execute(stmt_rem)
-    remaining_links = res_rem.scalars().all()
-
-    if not remaining_links:
-        entity = await db.get(SubmissionEntity, entity_id)
-        if entity:
-            entity.status = "MISSING"
-            entity.updated_at = datetime.now(timezone.utc)
-
+    await _reset_entities_without_links(db, [entity_id])
     await db.commit()
+    return None
+
+
+@router.delete(
+    "/submissions/{submission_id}/evidence/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Permanently delete evidence document from vault",
+)
+async def delete_evidence_document(
+    submission_id: uuid.UUID = UrlPath(
+        ...,
+        description="Target submission workspace identifier",
+    ),
+    document_id: uuid.UUID = UrlPath(
+        ...,
+        description="UUID of evidence document to permanently delete",
+    ),
+    db: AsyncSession = Depends(get_db),
+    storage: StorageProvider = Depends(get_storage_provider),
+):
+    """Permanently removes an EvidenceDocument from the vault and object storage.
+
+    Cascades all active slot links referencing the document and resets any
+    resulting empty slots back to MISSING.
+    """
+    stmt = select(EvidenceDocument).where(
+        EvidenceDocument.id == document_id,
+        EvidenceDocument.submission_id == submission_id,
+    )
+    doc = (await db.execute(stmt)).scalar_one_or_none()
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f"Evidence document '{document_id}' not found "
+                f"in submission '{submission_id}'."
+            ),
+        )
+
+    stmt_links = select(EvidenceLink.submission_entity_id).where(
+        EvidenceLink.evidence_document_id == document_id,
+        EvidenceLink.submission_id == submission_id,
+    )
+    affected_entity_ids = list((await db.execute(stmt_links)).scalars().all())
+    storage_path = doc.storage_path
+
+    await db.delete(doc)
+    await db.flush()
+    await _reset_entities_without_links(db, affected_entity_ids)
+    await db.commit()
+
+    try:
+        storage.delete_file(storage_path)
+    except Exception:
+        # DB state is already cleanly committed; ignore orphan file cleanup errors
+        pass
+
     return None
 
 
