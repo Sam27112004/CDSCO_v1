@@ -420,3 +420,52 @@ def test_assemble_split_pmf_dossier():
     assert "PMF" in result.parts[0].bates_start
     assert all(p.is_under_threshold for p in result.parts)
 
+
+def test_assemble_converts_non_pdf_image_and_docx_streams():
+    """Verifies Engine 2 auto-converts raw PNG images and .docx streams to PDF before merge."""
+    import io
+    from PIL import Image
+    from app.services.generator_service import generator_service
+
+    spec_dmf6 = dossier_manifest_service.get_chapter_by_code("DMF_6_0")
+    assert spec_dmf6 is not None
+
+    # Raw PNG bytes (would fail pymupdf insert_pdf without auto-conversion)
+    img_buf = io.BytesIO()
+    Image.new("RGB", (200, 120), color=(240, 248, 255)).save(img_buf, format="PNG")
+    png_bytes = img_buf.getvalue()
+
+    # Engine 1 Word .docx bytes
+    docx_res = generator_service.generate_document(
+        "power_of_attorney_proforma",
+        {
+            "submission": {"tracking_code": "SUB-2026-NONPDF"},
+            "applicant": {"legal_name": "Apex India"},
+            "manufacturer": {"legal_name": "MedTech GmbH"},
+            "device": {"brand_name": "Test Stent"},
+        },
+        {},
+    )
+
+    payloads = [
+        ChapterAssemblyPayload(
+            spec=spec_dmf6,
+            document_titles=["Label_Artwork_Raw.png", "Power_of_Attorney.docx"],
+            document_streams=[png_bytes, docx_res.content_bytes],
+            page_count=2,
+        )
+    ]
+
+    result = assembly_service.assemble_from_payloads(
+        dossier_type=DossierType.DMF,
+        context={"submission": {"tracking_code": "SUB-2026-NONPDF"}},
+        chapter_payloads=payloads,
+        bates_prefix="DMF",
+    )
+
+    assert result.total_pages >= 4
+    with pymupdf.open(stream=result.pdf_bytes, filetype="pdf") as assembled:
+        assert assembled.is_pdf
+        assert len(assembled) == result.total_pages
+
+

@@ -122,7 +122,7 @@ def _build_entity_response(entity: SubmissionEntity, slot_map: dict) -> dict:
         "status": entity.status,
         "form_values": entity.form_values or {},
         "category": slot_bp.get("category"),
-        "chapter": slot_bp.get("chapter"),
+        "chapter": slot_bp.get("chapter") or slot_bp.get("dossier_chapter"),
         "is_mandatory": slot_bp.get("is_mandatory", True),
         "guidance": slot_bp.get("guidance"),
         "evidence_links": [
@@ -533,7 +533,13 @@ async def get_dossier_manifest(
     satisfied_chapters: dict[str, list[str]] = {}
     for link in submission.evidence_links or []:
         if link.dossier_chapter:
-            satisfied_chapters.setdefault(link.dossier_chapter, []).append(
+            chapter_key = (
+                "PMF_1_0"
+                if link.dossier_chapter == "PMF_ALL"
+                and resolved_dossier_type == DossierType.PMF
+                else link.dossier_chapter
+            )
+            satisfied_chapters.setdefault(chapter_key, []).append(
                 str(link.evidence_document_id)
             )
 

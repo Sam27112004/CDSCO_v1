@@ -9,7 +9,9 @@ Executes the Two-Pass Assembly Pipeline:
 """
 
 import io
+import logging
 import math
+from pathlib import Path
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -19,11 +21,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 import pymupdf
+from PIL import Image
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.models.submission import Submission
 from app.models.evidence import EvidenceDocument, EvidenceLink
 from app.schemas.dossier import DossierType, ChapterSpecification, DossierManifestResponse
+from app.services.document_converter import DocumentConverter
 from app.services.dossier_manifest import (
     dossier_manifest_service,
     DMF_CHAPTER_SPECS,
@@ -41,6 +45,8 @@ from app.services.pdf_compressor import (
     TARGET_CORE_DOSSIER_MAX_BYTES,
     CDSCO_PORTAL_MAX_BYTES,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class AssemblyError(Exception):
@@ -135,6 +141,100 @@ class AssemblyService:
         if self._storage_provider is None:
             self._storage_provider = get_storage_provider()
         return self._storage_provider
+
+    def _ensure_pdf_bytes(
+        self,
+        raw_bytes: bytes,
+        filename: str = "",
+        mime_type: str = "",
+    ) -> Tuple[bytes, int]:
+        """Verifies a binary stream is a valid PDF or converts image/DOCX streams in memory."""
+        if not raw_bytes:
+            raise ChapterAssemblyError("Empty document binary encountered during dossier assembly.")
+
+        # Fast path: verify genuine PDF binary directly
+        if raw_bytes.startswith(b"%PDF"):
+            try:
+                with pymupdf.open(stream=raw_bytes, filetype="pdf") as pdoc:
+                    if pdoc.is_pdf and len(pdoc) > 0:
+                        return raw_bytes, len(pdoc)
+            except Exception:
+                pass
+
+        # Fallback path: convert DOCX, images (even if mislabeled as .pdf), or MuPDF-readable streams
+        ext = Path(filename).suffix.lower()
+        converted_bytes: Optional[bytes] = None
+
+        if (
+            ext == ".docx"
+            or "wordprocessingml" in (mime_type or "").lower()
+            or raw_bytes.startswith(b"PK\x03\x04")
+        ):
+            conv = DocumentConverter.convert_to_pdf(io.BytesIO(raw_bytes), "document.docx")
+            converted_bytes = conv.pdf_stream.read()
+        elif ext and ext != ".pdf" and DocumentConverter.is_supported(filename):
+            conv = DocumentConverter.convert_to_pdf(io.BytesIO(raw_bytes), filename)
+            converted_bytes = conv.pdf_stream.read()
+        else:
+            # Inspect actual binary signature for misnamed raster images
+            try:
+                with Image.open(io.BytesIO(raw_bytes)) as img:
+                    img_fmt = (img.format or "PNG").lower()
+                conv = DocumentConverter.convert_to_pdf(io.BytesIO(raw_bytes), f"image.{img_fmt}")
+                converted_bytes = conv.pdf_stream.read()
+            except Exception:
+                with pymupdf.open(stream=raw_bytes) as src_doc:
+                    converted_bytes = src_doc.pdf_bytes() if src_doc.is_pdf else src_doc.convert_to_pdf()
+
+        if not converted_bytes:
+            raise ChapterAssemblyError(f"Failed to convert '{filename or 'document'}' into PDF.")
+
+        with pymupdf.open(stream=converted_bytes, filetype="pdf") as pdoc:
+            if not pdoc.is_pdf or len(pdoc) == 0:
+                raise ChapterAssemblyError(f"Converted stream for '{filename or 'document'}' is not a valid PDF.")
+            return converted_bytes, len(pdoc)
+
+    def _normalize_chapter_payloads(
+        self,
+        chapter_payloads: List[ChapterAssemblyPayload],
+    ) -> List[ChapterAssemblyPayload]:
+        """Normalizes chapter streams so non-PDF bytes are converted before Pass 1 offset math."""
+        active_chapters: List[ChapterAssemblyPayload] = []
+        for ch in chapter_payloads:
+            if ch.page_count <= 0 and not ch.document_streams:
+                continue
+
+            normalized_streams: List[bytes] = []
+            computed_pages = 0
+            needs_recount = False
+
+            for idx, doc_bytes in enumerate(ch.document_streams):
+                title = ch.document_titles[idx] if idx < len(ch.document_titles) else f"{ch.spec.code}_{idx + 1}"
+                if doc_bytes.startswith(b"%PDF"):
+                    normalized_streams.append(doc_bytes)
+                else:
+                    try:
+                        pdf_bytes, pages = self._ensure_pdf_bytes(doc_bytes, title)
+                        normalized_streams.append(pdf_bytes)
+                        computed_pages += pages
+                        needs_recount = True
+                    except Exception as exc:
+                        raise ChapterAssemblyError(
+                            f"Failed normalizing binary for chapter {ch.spec.code} ({ch.spec.title}): {exc}"
+                        ) from exc
+
+            if (needs_recount or ch.page_count <= 0) and normalized_streams:
+                # Count PDF streams accurately when any stream in this chapter was converted
+                total_pages = 0
+                for stream_bytes in normalized_streams:
+                    with pymupdf.open(stream=stream_bytes, filetype="pdf") as pdoc:
+                        total_pages += len(pdoc)
+                ch.page_count = total_pages
+            ch.document_streams = normalized_streams
+
+            if ch.page_count > 0:
+                active_chapters.append(ch)
+        return active_chapters
 
     def calculate_offsets(
         self,
@@ -310,7 +410,7 @@ class AssemblyService:
         )
         tracking_code = str(context.get("submission", {}).get("tracking_code") or context.get("tracking_code") or "CDSCO-FILING")
 
-        active_chapters = [ch for ch in chapter_payloads if ch.page_count > 0]
+        active_chapters = self._normalize_chapter_payloads(chapter_payloads)
         if not active_chapters:
             raise NoEvidenceFoundError(f"No satisfied chapters with valid PDF pages provided for {dossier_title}")
 
@@ -486,7 +586,7 @@ class AssemblyService:
         )
         tracking_code = str(context.get("submission", {}).get("tracking_code") or context.get("tracking_code") or "CDSCO-FILING")
 
-        active_chapters = [ch for ch in chapter_payloads if ch.page_count > 0]
+        active_chapters = self._normalize_chapter_payloads(chapter_payloads)
         if not active_chapters:
             raise NoEvidenceFoundError(f"No satisfied chapters with valid PDF pages provided for {dossier_title}")
 
@@ -849,6 +949,9 @@ class AssemblyService:
                 if entity:
                     target_chapter = getattr(entity, "chapter", None)
 
+            if target_chapter == "PMF_ALL" and dossier_type == DossierType.PMF:
+                target_chapter = "PMF_1_0"
+
             if target_chapter:
                 chapter_docs_map.setdefault(target_chapter, []).append(doc)
 
@@ -867,16 +970,23 @@ class AssemblyService:
             for doc in docs:
                 try:
                     stream = self.storage.get_file_stream(doc.storage_path)
-                    doc_bytes = stream.read()
-                    streams.append(doc_bytes)
+                    raw_bytes = stream.read()
+                    pdf_bytes, doc_pages = self._ensure_pdf_bytes(
+                        raw_bytes,
+                        filename=doc.original_filename or "",
+                        mime_type=doc.mime_type or "",
+                    )
+                    streams.append(pdf_bytes)
                     titles.append(doc.document_title or doc.original_filename)
-
-                    # Compute page count from binary
-                    with pymupdf.open(stream=doc_bytes, filetype="pdf") as pdoc:
-                        page_count += len(pdoc)
-                except Exception as e:
-                    # Skip unloadable files but log
-                    pass
+                    page_count += doc_pages
+                except Exception as exc:
+                    logger.warning(
+                        "Skipping unreadable or unconvertible evidence document %s (%s) in chapter %s: %s",
+                        doc.id,
+                        doc.original_filename,
+                        spec.code,
+                        exc,
+                    )
 
             if streams:
                 payload = ChapterAssemblyPayload(

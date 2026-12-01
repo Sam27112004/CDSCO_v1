@@ -193,3 +193,29 @@ async def test_update_submission_not_found(async_client: AsyncClient):
     )
     assert response.status_code == 404
     assert f"Submission '{random_id}' not found" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_submission_entities_include_blueprint_dossier_chapter(async_client: AsyncClient):
+    """Verifies slot responses expose blueprint dossier_chapter values (e.g. DMF_6_0, PMF_ALL)."""
+    create_res = await async_client.post(
+        "/api/v1/submissions",
+        json={
+            "pathway_code": "MD-14",
+            "filing_modality": "FRESH",
+            "device_category": "MEDICAL_DEVICE",
+            "risk_class": "CLASS_C",
+            "device_family_name": "Chapter Mapping Check Device",
+        },
+    )
+    assert create_res.status_code == 201
+    sub_id = create_res.json()["id"]
+
+    try:
+        ws_res = await async_client.get(f"/api/v1/submissions/{sub_id}")
+        assert ws_res.status_code == 200
+        by_slot = {e["slot_id"]: e for e in ws_res.json()["entities"]}
+        assert by_slot["10.6"]["chapter"] == "DMF_6_0"
+        assert by_slot["9.0"]["chapter"] == "PMF_ALL"
+    finally:
+        await async_client.delete(f"/api/v1/submissions/{sub_id}")

@@ -109,15 +109,26 @@ export function findMatchingEntityForChapter(
   entities: SubmissionEntity[]
 ): SubmissionEntity | undefined {
   const codeNorm = chapter.code.toLowerCase();
+  const parentNorm = (chapter.parent_code || "").toLowerCase();
   const numNorm = chapter.chapter_number.toLowerCase();
   const titleNorm = chapter.title.toLowerCase();
+  const dossierTag = chapter.dossier_type.toLowerCase();
 
   return (
     entities.find((e) => (e.chapter || "").toLowerCase() === codeNorm) ||
+    (parentNorm
+      ? entities.find((e) => (e.chapter || "").toLowerCase() === parentNorm)
+      : undefined) ||
+    (codeNorm.startsWith("pmf_")
+      ? entities.find((e) => (e.chapter || "").toLowerCase() === "pmf_all")
+      : undefined) ||
     entities.find((e) => (e.chapter || "").toLowerCase() === numNorm) ||
     entities.find((e) => e.slot_id.toLowerCase() === numNorm) ||
     entities.find((e) =>
       e.slot_title.toLowerCase().includes(titleNorm.slice(0, 18))
+    ) ||
+    entities.find((e) =>
+      (e.category || "").toLowerCase().includes(dossierTag)
     )
   );
 }
