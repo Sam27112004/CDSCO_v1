@@ -61,11 +61,10 @@
       "statutory_rule": "Rule 20(1), Form MD-7",
       "is_mandatory": true,
       "fulfillment_modes": [
-        "UPLOAD",
-        "GENERATE"
+        "UPLOAD"
       ],
-      "default_fulfillment_mode": "GENERATE",
-      "template_key": "form_md_7",
+      "default_fulfillment_mode": "UPLOAD",
+      "template_key": null,
       "max_size_mb": 10.0,
       "allowed_mimes": [
         "application/pdf"
@@ -86,7 +85,7 @@
         "critical_pitfalls": [
           "Product description discrepancies between Form MD-7 and Device Master File."
         ],
-        "pro_forma_available": true
+        "pro_forma_available": false
       },
       "applicability_rule": {
         "condition": "ALWAYS_TRUE",

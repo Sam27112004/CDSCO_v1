@@ -87,9 +87,9 @@
       "title": "Application (Form MD-14 Execution)",
       "statutory_rule": "Rule 34(1)",
       "is_mandatory": true,
-      "fulfillment_modes": ["UPLOAD", "GENERATE"],
-      "default_fulfillment_mode": "GENERATE",
-      "template_key": "form_md_14",
+      "fulfillment_modes": ["UPLOAD"],
+      "default_fulfillment_mode": "UPLOAD",
+      "template_key": null,
       "max_size_mb": 10.0,
       "allowed_mimes": ["application/pdf"],
       "dossier_chapter": null,
@@ -109,7 +109,7 @@
           "Mismatch between device trade names on Form MD-14 and overseas Free Sale Certificate.",
           "Missing digital or physical statutory signature of authorized agent."
         ],
-        "pro_forma_available": true
+        "pro_forma_available": false
       },
       "applicability_rule": {
         "condition": "ALWAYS_TRUE"

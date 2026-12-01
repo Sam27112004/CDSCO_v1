@@ -581,7 +581,12 @@ async def stream_evidence_document(
 
     safe_filename = re.sub(r"[^\w\.\-]", "_", doc.original_filename)
     mime_type = doc.mime_type or "application/pdf"
-    is_docx = safe_filename.lower().endswith(".docx") or "wordprocessingml" in mime_type.lower()
+    # Only convert on-the-fly if the stored artifact itself is still a raw .docx (e.g. Engine 1 PoA);
+    # uploaded .docx files are already converted to PDF on ingestion.
+    is_docx = (
+        "wordprocessingml" in mime_type.lower()
+        or doc.storage_path.lower().endswith(".docx")
+    )
 
     # Render inline PDF preview on-the-fly for Word documents when ?format=pdf is requested
     if format == "pdf" and is_docx:

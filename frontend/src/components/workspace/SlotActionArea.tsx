@@ -28,6 +28,16 @@ const PdfViewerModal = dynamic(
   { ssr: false }
 );
 
+const SUPPORTED_GENERATE_TEMPLATES = new Set([
+  "covering_letter",
+  "essential_principles",
+  "declaration_of_conformity",
+  "non_commercial_undertaking",
+  "fifth_schedule_undertaking",
+  "tr6_fee_challan_summary",
+  "power_of_attorney_proforma",
+]);
+
 interface SlotActionAreaProps {
   submission: Submission;
   submissionId?: string;
@@ -157,10 +167,12 @@ export function SlotActionArea({
   };
 
   // Determine if this slot supports Engine 1 statutory document generation
-  const canGenerate = Boolean(
+  const resolvedTemplateKey =
     entity.template_key ||
-    (entity.fulfillment_modes && entity.fulfillment_modes.includes("GENERATE")) ||
-    (entity.form_values && entity.form_values.template_key)
+    (entity.form_values?.template_key as string | undefined) ||
+    null;
+  const canGenerate = Boolean(
+    resolvedTemplateKey && SUPPORTED_GENERATE_TEMPLATES.has(resolvedTemplateKey)
   );
 
   // Active fulfillment tab mode
@@ -386,6 +398,7 @@ export function SlotActionArea({
               </div>
 
               <FileUploadDropzone
+                key={entity.id}
                 submissionId={subId}
                 entity={entity}
               />
@@ -417,6 +430,7 @@ export function SlotActionArea({
           </div>
 
           <FileUploadDropzone
+            key={entity.id}
             submissionId={subId}
             entity={entity}
           />

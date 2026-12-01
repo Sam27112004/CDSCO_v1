@@ -58,7 +58,8 @@ export function FileUploadDropzone({
     }
 
     // Validate extension
-    const ext = "." + file.name.split(".").pop()?.toLowerCase();
+    const lastDot = file.name.lastIndexOf(".");
+    const ext = lastDot >= 0 ? file.name.slice(lastDot).toLowerCase().trim() : "";
     const validExts = [
       ".pdf",
       ".docx",
@@ -73,7 +74,7 @@ export function FileUploadDropzone({
 
     if (!validExts.includes(ext)) {
       setErrorMessage(
-        `Unsupported format '${ext}'. Permitted formats: PDF (.pdf), Word (.docx), or Images (.jpg, .png).`
+        `Unsupported format '${ext || "unknown"}'. Permitted formats: PDF (.pdf), Word (.docx), or Images (.jpg, .png).`
       );
       return;
     }
@@ -112,6 +113,7 @@ export function FileUploadDropzone({
       const file = e.target.files[0];
       validateAndSetFile(file);
     }
+    e.target.value = "";
   };
 
   const handleUploadAndLink = async () => {

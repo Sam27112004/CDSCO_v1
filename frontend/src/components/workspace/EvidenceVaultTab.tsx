@@ -237,6 +237,7 @@ export function EvidenceVaultTab({
           </div>
 
           <FileUploadDropzone
+            key={selectedUploadEntity.id}
             submissionId={submission.id}
             entity={selectedUploadEntity}
             onUploadComplete={() => setShowUploadPanel(false)}
